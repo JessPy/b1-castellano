@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Flag, GitCompareArrows, HardDrive, Library, Mic, TrendingUp, Upload } from 'lucide-react'
+import { AudioLines, Flag, GitCompareArrows, HardDrive, Library, Mic, TrendingUp, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -23,6 +23,7 @@ import { useUiStore } from '@/store/ui'
 import { CompareProgress } from './CompareProgress'
 import { RecorderPanel } from './RecorderPanel'
 import { RecordingLibrary } from './RecordingLibrary'
+import { ShadowingPanel } from './ShadowingPanel'
 import { UploadAudioDialog } from './UploadAudioDialog'
 
 const CRITERIA_LINES = [
@@ -78,6 +79,9 @@ export default function SpeakingPage() {
           <TabsTrigger value="record">
             <Mic className="size-4" /> Gravar
           </TabsTrigger>
+          <TabsTrigger value="shadowing">
+            <AudioLines className="size-4" /> Shadowing
+          </TabsTrigger>
           <TabsTrigger value="library">
             <Library className="size-4" /> Biblioteca <Badge>{recordings.length}</Badge>
           </TabsTrigger>
@@ -97,6 +101,10 @@ export default function SpeakingPage() {
               <StorageCard storage={storage} />
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="shadowing">
+          <ShadowingPanel key={active.id} participant={active} recordings={recordings} />
         </TabsContent>
 
         <TabsContent value="library">

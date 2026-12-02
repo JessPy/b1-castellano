@@ -38,7 +38,7 @@ export type ActivityCategory =
   | 'review'
 
 export type ActivityResult = 'excellent' | 'good' | 'ok' | 'hard'
-export type ActivitySource = 'manual' | 'challenge' | 'recording'
+export type ActivitySource = 'manual' | 'challenge' | 'recording' | 'plan' | 'shadowing'
 
 export interface StudyActivity {
   id: ID

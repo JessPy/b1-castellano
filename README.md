@@ -34,6 +34,24 @@ src/
 
 Fluxo: UI → hooks → repositories → Dexie (IndexedDB). Toda mutação emite um evento; o **motor de jogo** (`services/gameEngine.ts`) recalcula de forma idempotente o placar semanal, fecha temporadas, libera recompensas e desbloqueia conquistas.
 
+## Plano Español B1 (aba "Plano B1")
+
+Cronograma até a prova escrita de Español B1 do Instituto de Idiomas da US (**18/01/2027**), seguindo o **Método CAIZ**. Ele substitui o antigo repositório `espanol-b1`. Aparece para o perfil que estuda espanhol.
+
+- **Hoje:** os blocos do dia, cada um ligado a uma meta do casal (palavras, escuta, speaking, writing, gramática/leitura). Registrar um bloco cria uma atividade de origem `plan` (com ID determinístico, então nunca duplica) e recalcula a pontuação. Também traz as 5 palavras do dia no formato CAIZ, a recuperação ativa e a revisão espaçada (1, 3 e 7 dias).
+- **Cronograma:** 7 semanas, 1 tema de gramática por semana e a semana-tipo montada para as metas padrão. São 25–30 palavras por semana; speaking e writing na terça, quinta e sábado; ≥ 100 min de escuta.
+- **Gramática:** aulas 4P e flashcards exportáveis para o Anki (TSV). Ficam fora do SRS do app, para gramática não contar como "palavras aprendidas".
+- **Leitor:** textos estilo LingQ com níveis de reconhecimento por palavra (guardados em `meta`, chave `planB1:<participantId>`, que entra no backup) e perguntas tipo exame.
+- **Vocabulário:** níveis das palavras guiadas e das palavras soltas marcadas no Leitor, com exportação em CSV.
+- **Escuta:** podcasts de espanhol da Espanha por nível e registro de minutos.
+- **Vocabulário no estilo CAIZ:** o app não cria cartões prontos. "Criar meu cartão" abre um formulário em que a pessoa escreve o significado com as próprias palavras; o cartão entra no SRS normal e conta na meta quando for aprendido.
+
+Dados em `src/data/b1/` (`words.ts`, `grammar.ts`, `texts.ts`, `plan.ts`), testados em `plan.test.ts`.
+
+## Shadowing (Speaking Studio)
+
+Aba para **comparar áudios**: escolha um modelo (voz do navegador via Web Speech API, um arquivo como um trecho de podcast, ou uma gravação da Biblioteca), grave a sua versão e compare. Dá para ouvir A/B (modelo → minha), ver as duas formas de onda na mesma escala de tempo e se dar uma nota de 1 a 5 por tentativa. "Concluir sessão" registra um Speaking com a duração da sessão (origem `shadowing`). As tentativas salvas na Biblioteca não pontuam de novo. Funciona para os dois idiomas (es-ES / en-GB).
+
 ## Regras de pontuação (até 100 pts/semana)
 
 | Categoria   | Meta padrão                 | Pontos |

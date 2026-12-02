@@ -1,6 +1,7 @@
 import type {
   ActivityCategory,
   ActivityResult,
+  ActivitySource,
   CefrLevel,
   ChallengeDifficulty,
   ChallengeType,
@@ -41,6 +42,13 @@ export const ACTIVITY_CATEGORIES: Record<ActivityCategory, { label: string; hint
   writing: { label: 'Writing', hint: 'Textos, diários, mensagens' },
   grammar: { label: 'Grammar', hint: 'Exercícios e estudo gramatical' },
   review: { label: 'Revisão', hint: 'Revisão de conteúdo estudado' },
+}
+
+export const ACTIVITY_SOURCES: Record<Exclude<ActivitySource, 'manual'>, string> = {
+  recording: 'Gravação',
+  challenge: 'Desafio',
+  plan: 'Plano B1',
+  shadowing: 'Shadowing',
 }
 
 export const ACTIVITY_RESULTS: Record<ActivityResult, string> = {

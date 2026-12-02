@@ -128,3 +128,19 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Aulas do Plano B1 (HTML fixo do app em src/data/b1/grammar.ts) */
+.lesson { font-size: 0.925rem; line-height: 1.6; }
+.lesson h2 { margin: 1.4rem 0 0.5rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); font-size: 1.05rem; font-weight: 600; }
+.lesson p, .lesson ul, .lesson ol { margin: 0.5rem 0; }
+.lesson ul { list-style: disc; padding-left: 1.25rem; }
+.lesson ol { list-style: decimal; padding-left: 1.25rem; }
+.lesson li { margin: 0.2rem 0; }
+.lesson table { width: 100%; margin: 0.6rem 0; border-collapse: collapse; font-size: 0.875rem; display: block; overflow-x: auto; }
+.lesson th, .lesson td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.lesson th { background: var(--muted); font-weight: 600; }
+.lesson .tip { margin: 0.75rem 0; padding: 0.7rem 0.9rem; border-left: 4px solid var(--success); border-radius: 0.5rem; background: color-mix(in oklab, var(--success) 10%, transparent); }
+.lesson .ex { font-style: italic; }
+.lesson .small { font-size: 0.8rem; color: var(--muted-foreground); }
+.lesson details.reveal { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border: 1px dashed var(--border); border-radius: 0.5rem; }
+.lesson details.reveal summary { cursor: pointer; font-weight: 600; color: var(--brand); }

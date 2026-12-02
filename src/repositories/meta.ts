@@ -13,4 +13,6 @@ export const metaRepo = {
 export const META_KEYS = {
   onboarded: 'onboarded',
   lastBackupAt: 'lastBackupAt',
+  /** Estado do Plano B1 por participante: `planB1:<participantId>` */
+  planB1: 'planB1',
 } as const

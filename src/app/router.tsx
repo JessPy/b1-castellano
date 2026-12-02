@@ -19,6 +19,7 @@ export const router = createHashRouter([
     element: <AppShell />,
     children: [
       { index: true, element: page(() => import('@/features/dashboard/DashboardPage')) },
+      { path: 'plano', element: page(() => import('@/features/plan/PlanPage')) },
       { path: 'estudos', element: page(() => import('@/features/study/StudyPage')) },
       { path: 'vocabulario', element: page(() => import('@/features/vocabulary/VocabularyPage')) },
       { path: 'desafios', element: page(() => import('@/features/challenges/ChallengesPage')) },

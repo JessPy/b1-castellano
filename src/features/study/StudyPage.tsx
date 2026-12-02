@@ -13,7 +13,7 @@ import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui
 import { useAction } from '@/hooks/useAsync'
 import { useActiveParticipant, useDataBundle } from '@/hooks/useData'
 import { useToday } from '@/hooks/useToday'
-import { ACTIVITY_CATEGORIES, ACTIVITY_RESULTS } from '@/lib/constants'
+import { ACTIVITY_CATEGORIES, ACTIVITY_RESULTS, ACTIVITY_SOURCES } from '@/lib/constants'
 import { addDays, formatDuration, formatLong, startOfWeek } from '@/lib/dates'
 import { activitiesRepo } from '@/repositories'
 import type { ActivityCategory, DateKey, StudyActivity } from '@/types'
@@ -85,7 +85,7 @@ export default function StudyPage() {
             <span className="text-sm text-muted-foreground tabular">· {formatDuration(a.durationMinutes)}</span>
             {a.wordCount != null && <Badge variant="outline">{a.wordCount} palavras</Badge>}
             {a.result && <Badge>{ACTIVITY_RESULTS[a.result]}</Badge>}
-            {a.source !== 'manual' && <Badge variant="brand">{a.source === 'recording' ? 'Gravação' : 'Desafio'}</Badge>}
+            {a.source !== 'manual' && <Badge variant="brand">{ACTIVITY_SOURCES[a.source]}</Badge>}
           </div>
           {a.description && <p className="mt-0.5 truncate text-sm text-muted-foreground">{a.description}</p>}
           {a.notes && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{a.notes}</p>}

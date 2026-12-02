@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartLine, Dices, Gift, LayoutDashboard, Mic, NotebookPen, Settings, Swords, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarDays, GraduationCap, ChartLine, Dices, Gift, LayoutDashboard, Mic, NotebookPen, Settings, Swords, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -9,6 +9,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
+  { to: '/plano', label: 'Plano B1', icon: GraduationCap },
   { to: '/estudos', label: 'Estudos', icon: NotebookPen, mobile: true },
   { to: '/vocabulario', label: 'Vocabulário', icon: BookOpen, mobile: true },
   { to: '/desafios', label: 'Desafios', icon: Dices },

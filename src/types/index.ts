@@ -38,7 +38,7 @@ export type ActivityCategory =
   | 'review'
 
 export type ActivityResult = 'excellent' | 'good' | 'ok' | 'hard'
-export type ActivitySource = 'manual' | 'challenge' | 'recording' | 'plan' | 'shadowing'
+export type ActivitySource = 'manual' | 'challenge' | 'recording' | 'plan' | 'shadowing' | 'writing'
 
 export interface StudyActivity {
   id: ID
@@ -221,8 +221,8 @@ export type AchievementKey =
   | 'words_100'
   | 'recordings_10'
   | 'study_days_30'
-  | 'first_battle_win'
-  | 'first_season'
+  | 'writings_10'
+  | 'errors_fixed_25'
   | 'days_90'
 
 export interface Achievement {
@@ -300,6 +300,76 @@ export interface Battle {
   winnerId?: ID | 'tie'
   createdAt: string
   completedAt?: string
+}
+
+/* ------------------------------ Escrita corrigida ------------------------------ */
+
+/** Categorias de erro (pensadas para brasileiros aprendendo espanhol). */
+export type ErrorCategory =
+  | 'pasados'
+  | 'subjuntivo'
+  | 'conjugacion'
+  | 'ser_estar'
+  | 'por_para'
+  | 'preposiciones'
+  | 'pronombres'
+  | 'gustar'
+  | 'concordancia'
+  | 'articulos'
+  | 'vocabulario'
+  | 'ortografia'
+  | 'puntuacion'
+  | 'conectores'
+  | 'estructura'
+  | 'otros'
+
+export type ErrorSeverity = 'grave' | 'leve'
+
+/** Um texto escrito e (opcionalmente) corrigido pela IA. */
+export interface WritingEntry {
+  id: ID
+  participantId: ID
+  date: DateKey
+  /** Enunciado/tarefa */
+  prompt: string
+  text: string
+  wordCount: number
+  /** free = página Escrita; plan = bloco de writing do Plano B1 */
+  source: 'free' | 'plan'
+  /** Para source = plan: `${date}:${blockKey}` */
+  sourceKey?: string
+  correctedText?: string
+  feedback?: string
+  strengths?: string[]
+  /** Nota estimada de 0 a 10 no critério da tarefa escrita do B1 */
+  score?: number
+  estimatedLevel?: string
+  correctedAt?: string
+  model?: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Erro arquivado a partir de uma correção, para acompanhar se ele deixa de aparecer. */
+export interface WritingError {
+  id: ID
+  participantId: ID
+  writingId: ID
+  date: DateKey
+  original: string
+  correction: string
+  explanation: string
+  category: ErrorCategory
+  severity: ErrorSeverity
+  /** A IA identificou que repete um erro já arquivado */
+  repeated: boolean
+  /** open = ainda não treinado até acertar; fixed = acertou 2 vezes seguidas no treino */
+  status: 'open' | 'fixed'
+  correctStreak: number
+  attempts: number
+  lastPracticedAt?: string
+  fixedAt?: DateKey
+  createdAt: string
 }
 
 export interface MetaEntry {

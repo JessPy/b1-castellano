@@ -49,6 +49,7 @@ export const ACTIVITY_SOURCES: Record<Exclude<ActivitySource, 'manual'>, string>
   challenge: 'Desafio',
   plan: 'Plano B1',
   shadowing: 'Shadowing',
+  writing: 'Escrita corrigida',
 }
 
 export const ACTIVITY_RESULTS: Record<ActivityResult, string> = {

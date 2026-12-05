@@ -1,8 +1,9 @@
 // Palavras guiadas do plano B1 (formato do Método CAIZ). Gerado a partir do antigo repositório espanol-b1.
-// 190 palavras e expressões: 5 por dia de estudo, >= 25 por semana (meta de vocabulário do casal).
+// 190 palavras e expressões: 5 por dia de estudo, >= 25 por semana (meta de vocabulário).
 import type { PlanWord } from "./types"
+import { WORDS_PHASE2 } from "./words2"
 
-export const B1_WORDS: PlanWord[] = [
+const WORDS_PHASE1: PlanWord[] = [
  {
   "id": "ultimamente",
   "d": "2026-12-02",
@@ -8473,3 +8474,6 @@ export const B1_WORDS: PlanWord[] = [
   "rel": "el tercio, la mayoría de, el doble"
  }
 ]
+
+/** Todas as palavras guiadas do B1: fase 1 (até a prova) + fase 2 (até fechar o nível). */
+export const B1_WORDS: PlanWord[] = [...WORDS_PHASE1, ...WORDS_PHASE2]

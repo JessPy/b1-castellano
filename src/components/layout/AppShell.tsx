@@ -14,11 +14,11 @@ function Logo() {
   return (
     <div className="flex items-center gap-2.5 px-2">
       <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground" aria-hidden>
-        P²
+        B1
       </div>
       <div className="leading-tight">
-        <p className="text-sm font-semibold tracking-tight">Polyglot Duo</p>
-        <p className="text-[11px] text-muted-foreground">Español × English</p>
+        <p className="text-sm font-semibold tracking-tight">Mi Español B1</p>
+        <p className="text-[11px] text-muted-foreground">Plano até a prova e além</p>
       </div>
     </div>
   )
@@ -37,30 +37,18 @@ function ThemeToggle() {
   )
 }
 
-/** Alternância entre perfis: define o participante padrão nos formulários e páginas individuais. */
-function ProfileSwitcher({ compact }: { compact?: boolean }) {
+/** Perfil da aluna (modo individual). */
+function ProfileBadge() {
   const participants = useParticipants()
-  const active = useActiveParticipant(participants)
-  const setActive = useUiStore((s) => s.setActiveParticipant)
-  if (!participants?.length) return null
+  const me = useActiveParticipant(participants)
+  if (!me) return null
   return (
-    <div className={cn('flex gap-1 rounded-lg bg-muted p-1', !compact && 'w-full')} role="radiogroup" aria-label="Perfil ativo">
-      {participants.map((p) => (
-        <button
-          key={p.id}
-          role="radio"
-          aria-checked={active?.id === p.id}
-          onClick={() => setActive(p.id)}
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-all',
-            active?.id === p.id && 'bg-card text-foreground shadow-sm',
-          )}
-        >
-          <span aria-hidden>{p.avatar}</span>
-          <span className={cn('truncate', compact && 'max-sm:hidden')}>{p.name}</span>
-          <span aria-hidden className="text-[10px]">{LANGUAGES[p.language].flag}</span>
-        </button>
-      ))}
+    <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+      <span aria-hidden>{me.avatar}</span>
+      <span className="min-w-0 flex-1 truncate font-medium">{me.name}</span>
+      <span className="text-xs text-muted-foreground">
+        {LANGUAGES[me.language].flag} {me.currentLevel} → {me.targetLevel}
+      </span>
     </div>
   )
 }
@@ -101,7 +89,7 @@ export function AppShell() {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-card/60 p-4 backdrop-blur lg:flex">
         <Logo />
         <div className="mt-5">
-          <ProfileSwitcher />
+          <ProfileBadge />
         </div>
         <nav className="mt-5 flex flex-1 flex-col gap-0.5" aria-label="Navegação principal">
           {NAV_ITEMS.map((item) => (
@@ -118,10 +106,9 @@ export function AppShell() {
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-background/85 px-4 backdrop-blur lg:hidden">
         <div className="flex items-center gap-2">
           {active && <ParticipantAvatar participant={active} size="sm" />}
-          <span className="font-semibold tracking-tight">Polyglot Duo</span>
+          <span className="font-semibold tracking-tight">Mi Español B1</span>
         </div>
         <div className="flex items-center gap-1">
-          <ProfileSwitcher compact />
           <ThemeToggle />
         </div>
       </header>

@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, Database, Download, FileAudio, Monitor, Moon, Palette, Settings, ShieldCheck, Sun, Target, Upload, Users } from 'lucide-react'
+import { AlertTriangle, Archive, Database, Download, FileAudio, KeyRound, Monitor, Moon, Palette, Settings, ShieldCheck, Sun, Target, Upload, Users, Wand2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { LoadingState, PageHeader, PageTransition } from '@/components/shared/Page'
-import { AvatarPicker, ColorPicker, GoalFields, LanguageSelect, LevelSelect, MinutesFields } from '@/components/shared/ProfileFields'
+import { AvatarPicker, GoalFields, LevelSelect, MinutesFields } from '@/components/shared/ProfileFields'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,6 +17,9 @@ import { goalForWeek, type GoalTargets } from '@/lib/scoring'
 import { startOfWeek, todayKey } from '@/lib/dates'
 import { downloadBlob, formatBytes } from '@/lib/utils'
 import { META_KEYS, goalsRepo, metaRepo, participantsRepo } from '@/repositories'
+import { AI_MODEL, getApiKey, setApiKey } from '@/services/aiCorrection'
+import { db } from '@/db/database'
+import { emitDataChange } from '@/db/events'
 import {
   BackupValidationError,
   clearAllData,
@@ -39,14 +42,17 @@ export default function SettingsPage() {
   if (!bundle) return <LoadingState />
   return (
     <PageTransition>
-      <PageHeader title="Configurações" icon={Settings} description="Perfis, metas, aparência e gerenciamento dos dados locais." />
+      <PageHeader title="Configurações" icon={Settings} description="Perfil, metas, correção com IA, aparência e dados locais." />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="profiles">
-            <Users className="size-4" /> Perfis
+            <Users className="size-4" /> Perfil
           </TabsTrigger>
           <TabsTrigger value="goals">
             <Target className="size-4" /> Metas
+          </TabsTrigger>
+          <TabsTrigger value="ia">
+            <Wand2 className="size-4" /> Correção com IA
           </TabsTrigger>
           <TabsTrigger value="data">
             <Database className="size-4" /> Dados
@@ -58,7 +64,7 @@ export default function SettingsPage() {
         <TabsContent value="profiles">
           <div className="grid gap-4 lg:grid-cols-2">
             {bundle.participants.map((p) => (
-              <ProfileForm key={p.id} participant={p} other={bundle.participants.find((x) => x.id !== p.id)} />
+              <ProfileForm key={p.id} participant={p} />
             ))}
           </div>
         </TabsContent>
@@ -69,8 +75,11 @@ export default function SettingsPage() {
             ))}
           </div>
         </TabsContent>
+        <TabsContent value="ia">
+          <AiSettings />
+        </TabsContent>
         <TabsContent value="data">
-          <DataManagement />
+          <DataManagement learnerId={bundle.participants[0]?.id} />
         </TabsContent>
         <TabsContent value="appearance">
           <Appearance />
@@ -80,7 +89,7 @@ export default function SettingsPage() {
   )
 }
 
-function ProfileForm({ participant, other }: { participant: Participant; other?: Participant }) {
+function ProfileForm({ participant }: { participant: Participant }) {
   const [form, setForm] = useState(participant)
   useEffect(() => setForm(participant), [participant])
   const save = useAction(async () => {
@@ -93,7 +102,7 @@ function ProfileForm({ participant, other }: { participant: Participant; other?:
   return (
     <Card className="flex flex-col gap-4 p-5">
       <p className="font-semibold">
-        {form.avatar} Participante {participant.slot}
+        {form.avatar} {participant.name} · 🇪🇸 Espanhol
       </p>
       <Field label="Nome" htmlFor={`pf-name-${id}`}>
         <Input id={`pf-name-${id}`} value={form.name} maxLength={30} onChange={(e) => set('name', e.target.value)} />
@@ -101,13 +110,7 @@ function ProfileForm({ participant, other }: { participant: Participant; other?:
       <Field label="Avatar">
         <AvatarPicker value={form.avatar} onChange={(v) => set('avatar', v)} />
       </Field>
-      <Field label="Cor">
-        <ColorPicker value={form.color} onChange={(v) => set('color', v)} taken={other?.color} />
-      </Field>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Idioma" htmlFor={`pf-lang-${id}`}>
-          <LanguageSelect id={`pf-lang-${id}`} value={form.language} onChange={(v) => set('language', v)} />
-        </Field>
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Nível atual" htmlFor={`pf-cur-${id}`}>
           <LevelSelect id={`pf-cur-${id}`} value={form.currentLevel} onChange={(v) => set('currentLevel', v)} />
         </Field>
@@ -171,7 +174,68 @@ function Appearance() {
   )
 }
 
-function DataManagement() {
+function AiSettings() {
+  const [key, setKey] = useState(getApiKey())
+  const [shown, setShown] = useState(false)
+  const saved = getApiKey()
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <p className="flex items-center gap-2 font-semibold">
+            <KeyRound className="size-4" /> Chave da API do Claude
+          </p>
+          <p className="text-sm text-muted-foreground">Usada só para corrigir os textos da página Escrita e dos blocos de writing do Plano B1.</p>
+        </div>
+        <Field label="Chave (começa com sk-ant-)" htmlFor="ai-key">
+          <Input id="ai-key" type={shown ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" spellCheck={false} />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => {
+              setApiKey(key)
+              toast.success(key.trim() ? 'Chave salva neste navegador.' : 'Chave removida.')
+            }}
+          >
+            Salvar chave
+          </Button>
+          <Button variant="outline" onClick={() => setShown((s) => !s)}>
+            {shown ? 'Esconder' : 'Mostrar'}
+          </Button>
+          {saved && (
+            <Button
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => {
+                setApiKey('')
+                setKey('')
+                toast.success('Chave removida deste navegador.')
+              }}
+            >
+              Remover
+            </Button>
+          )}
+        </div>
+        <Badge variant={saved ? 'success' : 'warning'} className="self-start">
+          {saved ? 'Chave configurada' : 'Sem chave: a correção com IA fica desativada'}
+        </Badge>
+      </Card>
+      <Card className="flex flex-col gap-2 p-5 text-sm">
+        <p className="font-semibold">Como funciona</p>
+        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>
+            Crie a chave em <a className="underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com → API keys</a> (é uma conta da Claude Console, separada do claude.ai, com créditos pré-pagos).
+          </li>
+          <li>Modelo: {AI_MODEL}. Uma correção de ~150 palavras custa por volta de US$ 0,02–0,05.</li>
+          <li>A chave fica só no armazenamento deste navegador: não entra no backup e só é enviada para api.anthropic.com. Use uma chave só para isso e com limite de gastos.</li>
+          <li>Em outro aparelho (celular), cole a chave de novo.</li>
+        </ul>
+      </Card>
+    </div>
+  )
+}
+
+function DataManagement({ learnerId }: { learnerId?: string }) {
   const lastBackup = useLiveQuery(() => metaRepo.get<string>(META_KEYS.lastBackupAt), [])
   const [storageTick, setStorageTick] = useState(0)
   const storage = useLiveQuery(() => getStorageInfo(), [storageTick, lastBackup])
@@ -183,6 +247,8 @@ function DataManagement() {
   const [clearOpen, setClearOpen] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const others = useLiveQuery(async () => (await db.participants.toArray()).filter((p) => p.id !== learnerId), [learnerId])
+  const [removeOthers, setRemoveOthers] = useState(false)
 
   const doExport = async (kind: BackupKind) => {
     setExporting(kind)
@@ -307,6 +373,44 @@ function DataManagement() {
           <Upload /> Escolher arquivo de backup
         </Button>
       </Card>
+
+      {others && others.length > 0 && (
+        <Card className="p-5">
+          <p className="font-semibold">Perfis do antigo modo casal</p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {others.map((p) => `${p.avatar} ${p.name}`).join(', ')}: os dados continuam guardados (e no backup), mas não aparecem mais no app. Se não precisar deles, exporte um backup e apague.
+          </p>
+          <Button variant="outline" onClick={() => setRemoveOthers(true)}>
+            Apagar dados de {others.map((p) => p.name).join(', ')}
+          </Button>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={removeOthers}
+        onOpenChange={setRemoveOthers}
+        title="Apagar os perfis antigos?"
+        description="Remove definitivamente os perfis que não são o seu e todos os registros, flashcards, gravações e textos deles. Os seus dados não mudam."
+        confirmLabel="Apagar"
+        destructive
+        onConfirm={async () => {
+          const ids = new Set((others ?? []).map((p) => p.id))
+          await db.transaction('rw', db.tables, async () => {
+            const recIds = (await db.recordings.toArray()).filter((r) => ids.has(r.participantId)).map((r) => r.id)
+            await db.recordingBlobs.bulkDelete(recIds)
+            for (const t of ['goals', 'activities', 'vocabulary', 'reviews', 'attempts', 'recordings', 'evaluations', 'weeklyScores', 'achievements', 'writings', 'writingErrors'] as const)
+              await db.table(t).filter((r: { participantId?: string }) => Boolean(r.participantId && ids.has(r.participantId))).delete()
+            await db.participants.bulkDelete([...ids])
+            await db.meta.bulkDelete([...ids].map((id) => `${META_KEYS.planB1}:${id}`))
+            await db.rewards.clear()
+            await db.rewardUnlocks.clear()
+            await db.seasons.clear()
+            await db.battles.clear()
+          })
+          emitDataChange()
+          toast.success('Perfis antigos apagados.')
+        }}
+      />
 
       <Card className="border-destructive/40 p-5">
         <p className="font-semibold text-destructive">Zona de perigo</p>

@@ -124,8 +124,10 @@ export interface AchievementStats {
   wordsLearned: number
   recordings: number
   studyDays: number
-  battlesWon: number
-  seasonsCompleted: number
+  /** Textos corrigidos pela IA */
+  writings: number
+  /** Erros de escrita treinados até acertar */
+  errorsFixed: number
   /** Dias entre o primeiro e o último dia de estudo */
   journeyDays: number
 }
@@ -169,19 +171,19 @@ export const ACHIEVEMENTS: Record<
     check: (s) => s.studyDays >= 30,
     progress: (s) => [Math.min(30, s.studyDays), 30],
   },
-  first_battle_win: {
-    title: 'Campeão de domingo',
-    description: 'Vencer o primeiro duelo',
-    icon: '⚔️',
-    check: (s) => s.battlesWon >= 1,
-    progress: (s) => [Math.min(1, s.battlesWon), 1],
+  writings_10: {
+    title: 'Pluma ativa',
+    description: '10 textos corrigidos',
+    icon: '✍️',
+    check: (s) => s.writings >= 10,
+    progress: (s) => [Math.min(10, s.writings), 10],
   },
-  first_season: {
-    title: 'Temporada completa',
-    description: 'Concluir a primeira temporada',
-    icon: '🏁',
-    check: (s) => s.seasonsCompleted >= 1,
-    progress: (s) => [Math.min(1, s.seasonsCompleted), 1],
+  errors_fixed_25: {
+    title: 'Erro superado',
+    description: '25 erros de escrita treinados até acertar',
+    icon: '🎯',
+    check: (s) => s.errorsFixed >= 25,
+    progress: (s) => [Math.min(25, s.errorsFixed), 25],
   },
   days_90: {
     title: '90 dias de evolução',

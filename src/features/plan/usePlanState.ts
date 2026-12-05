@@ -16,9 +16,11 @@ export interface PlanState {
   mnem: Record<string, string>
   quiz: Record<string, Record<number, number>>
   drafts: Record<string, string>
+  /** Situação de cada aula de gramática (por semana): estudada ou ainda difícil */
+  lessons: Record<string, { status: 'done' | 'hard'; at: string }>
 }
 
-export const EMPTY_PLAN_STATE: PlanState = { lv: {}, note: {}, ctx: {}, mnem: {}, quiz: {}, drafts: {} }
+export const EMPTY_PLAN_STATE: PlanState = { lv: {}, note: {}, ctx: {}, mnem: {}, quiz: {}, drafts: {}, lessons: {} }
 
 export const LEVELS = [
   { value: 0, label: 'Nova' },

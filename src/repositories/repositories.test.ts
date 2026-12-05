@@ -2,20 +2,16 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db/database'
 import { activitiesRepo, vocabularyRepo } from '@/repositories'
 import { syncGameState } from '@/services/gameEngine'
-import { startCompetition } from '@/services/onboarding'
+import { createProfile } from '@/services/onboarding'
 import { DEFAULT_GOALS } from '@/lib/constants'
 import { todayKey, startOfWeek } from '@/lib/dates'
 
 async function setup() {
-  return startCompetition({
-    participants: [
-      { name: 'Ana', avatar: '🦊', language: 'es', currentLevel: 'A2', targetLevel: 'B1', dailyGoalMinutes: 20, weeklyGoalMinutes: 150, color: 'blue' },
-      { name: 'Beto', avatar: '🐼', language: 'en', currentLevel: 'B1', targetLevel: 'B2', dailyGoalMinutes: 20, weeklyGoalMinutes: 150, color: 'orange' },
-    ],
-    goals: [DEFAULT_GOALS, DEFAULT_GOALS],
-    seasonLength: 30,
-    reward: { title: 'Escolher o filme', description: '', condition: 'weekly_winner' },
+  const id = await createProfile({
+    profile: { name: 'Ana', avatar: '🦊', currentLevel: 'A2', targetLevel: 'B1', dailyGoalMinutes: 20, weeklyGoalMinutes: 150, color: 'blue' },
+    goals: DEFAULT_GOALS,
   })
+  return [id]
 }
 
 describe('repositories + motor de jogo', () => {
@@ -77,13 +73,9 @@ describe('repositories + motor de jogo', () => {
 
 describe('consultas dos repositories', () => {
   it('listam sem depender de índices inexistentes', async () => {
-    const { rewardsRepo, seasonsRepo, battlesRepo, scoresRepo, recordingsRepo, attemptsRepo } = await import('@/repositories')
+    const { scoresRepo, recordingsRepo, attemptsRepo } = await import('@/repositories')
     await Promise.all(db.tables.map((t) => t.clear()))
     await setup()
-    await expect(rewardsRepo.list()).resolves.toHaveLength(1)
-    await expect(rewardsRepo.listUnlocks()).resolves.toEqual([])
-    await expect(seasonsRepo.list()).resolves.toHaveLength(1)
-    await expect(battlesRepo.list()).resolves.toEqual([])
     await expect(scoresRepo.list()).resolves.toBeDefined()
     await expect(recordingsRepo.list()).resolves.toEqual([])
     await expect(attemptsRepo.list()).resolves.toEqual([])
@@ -110,5 +102,60 @@ describe('edição de gravações', () => {
     expect(act?.description).toBe('Gravação: Dia 1')
     expect(await db.activities.count()).toBe(1)
     await expect(recordingsRepo.update('rec1', { date: addDays(todayKey(), 1) })).rejects.toThrow('futuro')
+  })
+})
+
+describe('escrita corrigida', () => {
+  const result = {
+    correctedText: 'Ayer fui al cine.',
+    feedback: 'Bien.',
+    strengths: ['Claro'],
+    score: 7,
+    estimatedLevel: 'B1',
+    model: 'claude-opus-5-5',
+    errors: [{ original: 'Ayer he ido', correction: 'Ayer fui', explanation: 'ayer pede indefinido', category: 'pasados' as const, severity: 'grave' as const, repeated: false }],
+  }
+
+  it('salva a correção, arquiva os erros e conta a atividade de writing uma vez só', async () => {
+    const { writingsRepo } = await import('@/repositories')
+    await Promise.all(db.tables.map((t) => t.clear()))
+    const [a] = await setup()
+    const draft = { participantId: a, date: todayKey(), prompt: 'Cuenta tu fin de semana', text: 'Ayer he ido al cine.', wordCount: 120, source: 'free' as const }
+    const id = await writingsRepo.saveCorrection(draft, result)
+    expect(await db.writingErrors.where('writingId').equals(id).count()).toBe(1)
+    // Corrigir de novo substitui a correção e não duplica a atividade
+    await writingsRepo.saveCorrection(draft, { ...result, errors: [...result.errors, { ...result.errors[0], original: 'al cine' }] }, id)
+    expect(await db.writings.count()).toBe(1)
+    expect(await db.writingErrors.count()).toBe(2)
+    expect(await db.activities.where('sourceId').equals(id).count()).toBe(1)
+
+    await writingsRepo.remove(id)
+    expect(await db.writingErrors.count()).toBe(0)
+    expect(await db.activities.count()).toBe(0)
+  })
+
+  it('texto do plano não gera atividade própria e é encontrado pelo bloco', async () => {
+    const { writingsRepo } = await import('@/repositories')
+    await Promise.all(db.tables.map((t) => t.clear()))
+    const [a] = await setup()
+    const draft = { participantId: a, date: todayKey(), prompt: 'Diário', text: 'Ayer he ido al cine.', wordCount: 110, source: 'plan' as const, sourceKey: `${todayKey()}:writing` }
+    const id = await writingsRepo.saveCorrection(draft, result)
+    const again = await writingsRepo.saveCorrection(draft, result)
+    expect(again).toBe(id)
+    expect(await db.activities.count()).toBe(0)
+  })
+
+  it('erro sai dos pendentes depois de 2 acertos seguidos no treino', async () => {
+    const { writingsRepo } = await import('@/repositories')
+    await Promise.all(db.tables.map((t) => t.clear()))
+    const [a] = await setup()
+    const id = await writingsRepo.saveCorrection({ participantId: a, date: todayKey(), prompt: '', text: 'Ayer he ido al cine.', wordCount: 5, source: 'free' }, result)
+    const [err] = await writingsRepo.errorsOf(id)
+    await writingsRepo.practice(err.id, true)
+    await writingsRepo.practice(err.id, false)
+    await writingsRepo.practice(err.id, true)
+    expect((await db.writingErrors.get(err.id))?.status).toBe('open')
+    await writingsRepo.practice(err.id, true)
+    expect((await db.writingErrors.get(err.id))?.status).toBe('fixed')
   })
 })

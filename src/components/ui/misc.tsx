@@ -2,13 +2,14 @@ import { Slider as SliderPrimitive, Switch as SwitchPrimitive, Tabs as TabsPrimi
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-export function Badge({ className, variant = 'default', ...props }: React.ComponentProps<'span'> & { variant?: 'default' | 'outline' | 'brand' | 'success' | 'warning' }) {
+export function Badge({ className, variant = 'default', ...props }: React.ComponentProps<'span'> & { variant?: 'default' | 'outline' | 'brand' | 'success' | 'warning' | 'destructive' }) {
   const styles = {
     default: 'bg-secondary text-secondary-foreground',
     outline: 'border text-muted-foreground',
     brand: 'bg-accent text-accent-foreground',
     success: 'bg-success/12 text-success',
     warning: 'bg-warning/12 text-warning',
+    destructive: 'bg-destructive/12 text-destructive',
   }
   return <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap', styles[variant], className)} {...props} />
 }

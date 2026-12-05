@@ -11,18 +11,18 @@ import {
 import { dedupeActivities } from '@/lib/scoring'
 import type {
   AudioRecording,
-  Battle,
   ChallengeAttempt,
   DateKey,
   FlashcardReview,
   ID,
   Participant,
   PersonalGoal,
-  Season,
   SpeakingEvaluation,
   StudyActivity,
   VocabularyItem,
   WeeklyScore,
+  WritingEntry,
+  WritingError,
 } from '@/types'
 
 /** Conjunto de dados carregado de uma vez (volume pessoal pequeno) para alimentar cálculos derivados. */
@@ -35,9 +35,9 @@ export interface DataBundle {
   recordings: AudioRecording[]
   evaluations: SpeakingEvaluation[]
   attempts: ChallengeAttempt[]
-  battles: Battle[]
-  seasons: Season[]
   weeklyScores: WeeklyScore[]
+  writings: WritingEntry[]
+  writingErrors: WritingError[]
 }
 
 export interface ParticipantStats {
@@ -52,8 +52,6 @@ export interface ParticipantStats {
   recordings: number
   speakingSessions: number
   challengesCompleted: number
-  battlesPlayed: number
-  battlesWon: number
   reviewsTotal: number
   retentionRate: number
   xp: number
@@ -68,8 +66,6 @@ export function buildParticipantStats(bundle: DataBundle, participantId: ID, tod
   const vocab = bundle.vocabulary.filter((v) => v.participantId === participantId)
   const recordings = bundle.recordings.filter((r) => r.participantId === participantId)
   const attempts = bundle.attempts.filter((a) => a.participantId === participantId && a.status === 'completed')
-  const battles = bundle.battles.filter((b) => b.status === 'completed' && b.turns.some((t) => t.participantId === participantId))
-  const battlesWon = battles.filter((b) => b.winnerId === participantId).length
   const scores = bundle.weeklyScores.filter((s) => s.participantId === participantId)
 
   const studyDates = [...new Set([...acts.map((a) => a.date), ...reviews.map((r) => r.date), ...recordings.map((r) => r.date)])].sort()
@@ -82,13 +78,14 @@ export function buildParticipantStats(bundle: DataBundle, participantId: ID, tod
     reviews: reviews.length,
     recordings: recordings.length,
     challengesCompleted: attempts.length,
-    battlesPlayed: battles.length,
-    battlesWon,
+    battlesPlayed: 0,
+    battlesWon: 0,
     weeklyPoints: scores.reduce((s, w) => s + w.total, 0),
   })
 
   const longest = longestStreak(studyDates)
-  const seasonsCompleted = bundle.seasons.filter((s) => s.status === 'completed' && s.completedAt).length
+  const writings = bundle.writings.filter((w) => w.participantId === participantId && w.correctedAt).length
+  const errorsFixed = bundle.writingErrors.filter((e) => e.participantId === participantId && e.status === 'fixed').length
 
   return {
     participantId,
@@ -102,8 +99,6 @@ export function buildParticipantStats(bundle: DataBundle, participantId: ID, tod
     recordings: recordings.length,
     speakingSessions: acts.filter((a) => a.category === 'speaking').length,
     challengesCompleted: attempts.length,
-    battlesPlayed: battles.length,
-    battlesWon,
     reviewsTotal: reviews.length,
     retentionRate: reviews.length ? (correct / reviews.length) * 100 : 0,
     xp,
@@ -115,8 +110,8 @@ export function buildParticipantStats(bundle: DataBundle, participantId: ID, tod
       wordsLearned,
       recordings: recordings.length,
       studyDays: studyDates.length,
-      battlesWon,
-      seasonsCompleted,
+      writings,
+      errorsFixed,
       journeyDays: studyDates.length ? diffDays(studyDates[0], studyDates[studyDates.length - 1]) + 1 : 0,
     },
   }

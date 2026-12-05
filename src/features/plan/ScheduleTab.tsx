@@ -32,7 +32,7 @@ export function ScheduleTab({ participant, bundle, today, goTo }: PlanTabProps) 
           </ul>
         </Card>
         <Card className="p-4">
-          <h3 className="font-semibold">Como o plano cumpre as metas do casal</h3>
+          <h3 className="font-semibold">Como o plano cumpre as suas metas semanais</h3>
           <table className="mt-2 w-full text-sm">
             <tbody className="divide-y">
               <tr><td className="py-1.5 pr-3 text-muted-foreground">Vocabulário · {DEFAULT_GOALS.vocabularyWords}/sem</td><td>5 palavras por dia (seg–sáb) = 25–30 por semana. Você cria os cartões; contam quando forem aprendidos.</td></tr>

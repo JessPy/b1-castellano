@@ -6,7 +6,6 @@ import { ParticipantBarChart, ParticipantLineChart, legendFor } from '@/componen
 import { Heatmap } from '@/components/shared/Heatmap'
 import { LoadingState, PageHeader, PageTransition, SectionTitle, StatTile } from '@/components/shared/Page'
 import { ParticipantAvatar } from '@/components/shared/ParticipantAvatar'
-import { ParticipantPicker } from '@/components/shared/ParticipantPicker'
 import { Card } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/misc'
 import { useAllStats, useDataBundle } from '@/hooks/useData'
@@ -15,7 +14,7 @@ import { useToday } from '@/hooks/useToday'
 import { activityDistribution, categoryComparison, minutesSeries, speakingEvolution, weeklyPointsSeries } from '@/lib/chartData'
 import { ACTIVITY_CATEGORIES } from '@/lib/constants'
 import { addDays, formatDuration, formatShort, startOfWeek } from '@/lib/dates'
-import { compareTotals, dedupeActivities, goalsCompletion } from '@/lib/scoring'
+import { dedupeActivities, goalsCompletion } from '@/lib/scoring'
 import type { ActivityCategory } from '@/types'
 
 type Period = '30' | '90' | 'all'
@@ -24,7 +23,7 @@ export default function AnalyticsPage() {
   const bundle = useDataBundle()
   const stats = useAllStats(bundle)
   const today = useToday()
-  const [who, setWho] = useState('both')
+  const who = 'both'
   const [period, setPeriod] = useState<Period>('90')
 
   const start = useMemo(() => {
@@ -49,11 +48,10 @@ export default function AnalyticsPage() {
       acts.filter((a) => a.category === 'vocabulary').reduce((s, a) => s + (a.wordCount ?? 0), 0)
     const recEvals = bundle.evaluations.filter((e) => recordings.some((r) => r.id === e.recordingId))
     const weeks = [...new Set(bundle.weeklyScores.map((s) => s.weekStart))].filter((w) => w < startOfWeek(today) && w >= startOfWeek(start)).sort()
-    const [a, b] = bundle.participants
-    const winners = weeks.map((w) => {
-      const ta = bundle.weeklyScores.find((s) => s.participantId === a.id && s.weekStart === w)?.total ?? 0
-      const tb = bundle.weeklyScores.find((s) => s.participantId === b.id && s.weekStart === w)?.total ?? 0
-      return { week: w, a: ta, b: tb, winner: compareTotals({ id: a.id, total: ta }, { id: b.id, total: tb }).winnerId }
+    const me = bundle.participants[0]
+    const history = weeks.map((w) => {
+      const sc = bundle.weeklyScores.find((s) => s.participantId === me?.id && s.weekStart === w)
+      return { week: w, total: sc?.total ?? 0, goals: sc ? sc.breakdown.filter((c) => c.ratio >= 1).length : 0, of: sc?.breakdown.length ?? 0 }
     })
     const weekly = period === 'all' || period === '90'
     return {
@@ -69,7 +67,7 @@ export default function AnalyticsPage() {
         avgScore: scores.length ? Math.round(scores.reduce((s, x) => s + x.total, 0) / scores.length) : 0,
         goalsDone: scores.reduce((s, x) => s + x.breakdown.filter((c) => c.ratio >= 1).length, 0),
       },
-      winners,
+      history,
       points: weeklyPointsSeries(bundle, start, today),
       minutes: minutesSeries(bundle, start, today, weekly ? 'week' : 'day'),
       compare: categoryComparison(bundle, startOfWeek(today)),
@@ -86,7 +84,7 @@ export default function AnalyticsPage() {
   if (!bundle || !stats || !data) return <LoadingState rows={4} />
   const { participants, kpi } = data
   const streak = participants.map((p) => stats[p.id].streak)
-  const wins = (id: string) => data.winners.filter((w) => w.winner === id).length
+  const strongWeeks = data.history.filter((w) => w.total >= 80).length
 
   // Evolução de speaking: une as séries dos participantes por índice da gravação avaliada.
   const maxLen = Math.max(0, ...data.speaking.map((s) => s.series.length))
@@ -99,8 +97,7 @@ export default function AnalyticsPage() {
   return (
     <PageTransition>
       <PageHeader title="Analytics" icon={ChartLine} description="Indicadores e relatórios de evolução." />
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <ParticipantPicker participants={bundle.participants} value={who} onChange={setWho} allowBoth />
+      <div className="mb-6 flex justify-end">
         <Segmented
           label="Período"
           value={period}
@@ -115,7 +112,7 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <StatTile icon={Clock} label="Horas estudadas" value={(kpi.minutes / 60).toFixed(1)} hint={formatDuration(kpi.minutes)} />
-        <StatTile icon={Calendar} label="Dias ativos" value={kpi.activeDays} hint={who === 'both' ? 'soma dos dois' : undefined} />
+        <StatTile icon={Calendar} label="Dias ativos" value={kpi.activeDays}  />
         <StatTile icon={Flame} label="Streak atual" value={streak.join(' · ')} hint={participants.map((p) => p.name).join(' · ')} />
         <StatTile icon={BookOpen} label="Palavras aprendidas" value={kpi.learned} />
         <StatTile icon={Percent} label="Retenção" value={kpi.retention == null ? '—' : `${kpi.retention}%`} />
@@ -123,7 +120,7 @@ export default function AnalyticsPage() {
         <StatTile icon={Mic} label="Gravações salvas" value={kpi.recordings} />
         <StatTile icon={Star} label="Avaliação média" value={kpi.avgEval == null ? '—' : `${kpi.avgEval}/20`} hint="autoavaliações" />
         <StatTile icon={Target} label="Pontuação semanal média" value={kpi.avgScore} hint={`${kpi.goalsDone} metas cumpridas`} />
-        <StatTile icon={Trophy} label="Semanas vencidas" value={bundle.participants.map((p) => wins(p.id)).join(' × ')} hint={bundle.participants.map((p) => p.name).join(' × ')} />
+        <StatTile icon={Trophy} label="Semanas com 80+ pts" value={strongWeeks} hint={`de ${data.history.length} encerradas`} />
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -175,30 +172,27 @@ export default function AnalyticsPage() {
       </section>
 
       <section className="mt-8">
-        <SectionTitle>Histórico de vencedores</SectionTitle>
-        {data.winners.length === 0 ? (
+        <SectionTitle>Histórico semanal</SectionTitle>
+        {data.history.length === 0 ? (
           <Card className="p-5 text-sm text-muted-foreground">Nenhuma semana encerrada no período.</Card>
         ) : (
           <Card className="overflow-x-auto">
-            <table className="w-full min-w-[480px] text-sm">
+            <table className="w-full min-w-[360px] text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="p-3 font-medium">Semana</th>
-                  {bundle.participants.map((p) => (
-                    <th key={p.id} className="p-3 text-right font-medium">
-                      {p.avatar} {p.name}
-                    </th>
-                  ))}
-                  <th className="p-3 text-right font-medium">Vencedor</th>
+                  <th className="p-3 text-right font-medium">Pontos</th>
+                  <th className="p-3 text-right font-medium">Metas cumpridas</th>
                 </tr>
               </thead>
               <tbody className="tabular">
-                {[...data.winners].reverse().map((w) => (
+                {[...data.history].reverse().map((w) => (
                   <tr key={w.week} className="border-b last:border-0">
                     <td className="p-3 text-muted-foreground">{formatShort(w.week)}</td>
-                    <td className="p-3 text-right">{Math.round(w.a)}</td>
-                    <td className="p-3 text-right">{Math.round(w.b)}</td>
-                    <td className="p-3 text-right font-medium">{bundle.participants.find((p) => p.id === w.winner)?.name ?? 'Empate'}</td>
+                    <td className="p-3 text-right font-medium">{Math.round(w.total)}</td>
+                    <td className="p-3 text-right">
+                      {w.goals}/{w.of}
+                    </td>
                   </tr>
                 ))}
               </tbody>

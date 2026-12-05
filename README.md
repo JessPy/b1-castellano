@@ -1,7 +1,9 @@
-# Polyglot Duo
+# Mi Español B1
 
-Plataforma pessoal para um casal acompanhar e competir de forma saudável no aprendizado de idiomas (espanhol × inglês).
-100% no navegador: sem backend, sem login, sem IA e sem custos recorrentes.
+Plataforma pessoal para acompanhar **o meu** progresso no espanhol até fechar o nível B1 (antes era o "Polyglot Duo", para um casal).
+100% no navegador: sem backend e sem login. A única parte paga é opcional: a correção de textos com a API do Claude, usando a sua própria chave.
+
+> **Modo solo:** o app mostra só a aluna (o primeiro perfil que estuda espanhol). Perfis do antigo modo casal continuam no banco até serem apagados em *Configurações → Dados*.
 
 ## Rodando
 
@@ -36,17 +38,31 @@ Fluxo: UI → hooks → repositories → Dexie (IndexedDB). Toda mutação emite
 
 ## Plano Español B1 (aba "Plano B1")
 
-Cronograma até a prova escrita de Español B1 do Instituto de Idiomas da US (**18/01/2027**), seguindo o **Método CAIZ**. Ele substitui o antigo repositório `espanol-b1`. Aparece para o perfil que estuda espanhol.
+Plano pelo **Método CAIZ** em duas fases:
 
-- **Hoje:** os blocos do dia, cada um ligado a uma meta do casal (palavras, escuta, speaking, writing, gramática/leitura). Registrar um bloco cria uma atividade de origem `plan` (com ID determinístico, então nunca duplica) e recalcula a pontuação. Também traz as 5 palavras do dia no formato CAIZ, a recuperação ativa e a revisão espaçada (1, 3 e 7 dias).
-- **Cronograma:** 7 semanas, 1 tema de gramática por semana e a semana-tipo montada para as metas padrão. São 25–30 palavras por semana; speaking e writing na terça, quinta e sábado; ≥ 100 min de escuta.
-- **Gramática:** aulas 4P e flashcards exportáveis para o Anki (TSV). Ficam fora do SRS do app, para gramática não contar como "palavras aprendidas".
+- **Fase 1 (02/12/2026 a 17/01/2027):** preparação para a prova escrita do Instituto de Idiomas da US (**18/01/2027**). De 07/12 a 16/01 há um **treino de prova diário** (leitura, escuta, 2ª tarefa escrita no formato do exame e revisão de erros), com tarefas em `src/data/b1/exam.ts`.
+- **Fase 2 (19/01 a 28/03/2027, semanas 8 a 17):** os temas que completam o B1 (futuro e hipótese, pluscuamperfecto, prova oral, ser/estar e por/para, pronomes, subjuntivo, relativos, estilo indireto e condicionais), com 250 palavras novas por tema. Aos sábados há um bloco "Revisar meus erros".
+- **Depois de 28/03:** revisão contínua (flashcards, escuta, tarefas de exame rotativas e treino de erros).
+
+Abas:
+
+- **Hoje:** os blocos do dia, cada um ligado a uma meta semanal (palavras, escuta, speaking, writing, gramática/leitura). Registrar um bloco cria uma atividade de origem `plan` (com ID determinístico, então nunca duplica) e recalcula a pontuação. Também traz as 5 palavras do dia no formato CAIZ, a recuperação ativa e a revisão espaçada (1, 3 e 7 dias).
+- **Cronograma:** 17 semanas, 1 tema de gramática por semana e a semana-tipo montada para as metas padrão. São 25–30 palavras por semana; speaking e writing na terça, quinta e sábado; ≥ 100 min de escuta.
+- **Gramática:** aulas 4P e flashcards exportáveis para o Anki (TSV). Cada aula pode ser marcada como "Estudei e domino" ou "Ainda difícil"; isso alimenta o **Progresso no B1** do Dashboard (40% gramática, 45% vocabulário guiado no nível ✓ e 15% textos do Leitor). Ficam fora do SRS do app, para gramática não contar como "palavras aprendidas".
 - **Leitor:** textos estilo LingQ com níveis de reconhecimento por palavra (guardados em `meta`, chave `planB1:<participantId>`, que entra no backup) e perguntas tipo exame.
 - **Vocabulário:** níveis das palavras guiadas e das palavras soltas marcadas no Leitor, com exportação em CSV.
 - **Escuta:** podcasts de espanhol da Espanha por nível e registro de minutos.
 - **Vocabulário no estilo CAIZ:** o app não cria cartões prontos. "Criar meu cartão" abre um formulário em que a pessoa escreve o significado com as próprias palavras; o cartão entra no SRS normal e conta na meta quando for aprendido.
 
-Dados em `src/data/b1/` (`words.ts`, `grammar.ts`, `texts.ts`, `plan.ts`), testados em `plan.test.ts`.
+Dados em `src/data/b1/` (`words.ts` + `words2.ts`, `grammar.ts` + `grammar2.ts`, `texts.ts`, `exam.ts`, `plan.ts`), testados em `plan.test.ts`.
+
+## Escrita com correção por IA (página "Escrita")
+
+- **Escrever:** tarefa da semana, extras de exame ou tema livre. O rascunho fica salvo no navegador. "Corrigir com IA" envia o texto ao Claude (`claude-opus-5-5`, saída estruturada com Zod e server-side fallbacks ativados) e devolve o texto corrigido, cada erro com trecho, correção, explicação em português, categoria e gravidade, além de nota, nível estimado e pontos fortes. Os blocos de writing do plano também têm o botão.
+- **Meus erros:** cada erro vira um item do arquivo. O treino mostra o trecho errado e pede a versão certa; com 2 acertos seguidos o erro passa a "superado".
+- **Evolução:** erros a cada 100 palavras e nota por texto, além do estado de cada categoria: *superado* (3 textos corrigidos seguidos sem ela), *melhorando* (taxa caiu em relação aos 3 textos anteriores), *persistente* (apareceu em ≥ 2 dos últimos 3) ou *atenção*.
+- **Chave da API:** em *Configurações → Correção com IA*. Fica só no `localStorage` deste navegador e **não entra nos backups**. Recomenda-se definir um limite de gastos no console da Anthropic.
+- Tabelas `writings` e `writingErrors` (schema v2, backup formatVersion 2).
 
 ## Shadowing (Speaking Studio)
 
@@ -75,8 +91,8 @@ SM-2 simplificado (estilo Anki), documentado em `src/lib/srs.ts`. Importação/e
 ## Gamificação
 
 - **XP** derivado dos registros (`lib/gamification.ts`), níveis de jogo (Semente → Lenda), independentes do CEFR.
-- **Streak**, **8 conquistas**, **temporadas** de 30/60/90 dias (vence quem somar mais pontos semanais; desempate por duelos).
-- **Recompensas** com condição: vencedor da semana, do mês, da temporada, meta conjunta (ambos ≥ 80 pts) ou liberação manual.
+- **Streak** e **conquistas** (página Conquistas), incluindo "Pluma ativa" (10 textos corrigidos) e "Erro superado" (25 erros superados).
+- Temporadas, duelos e recompensas do modo casal foram removidos.
 
 ## Dados, gravações e backup
 

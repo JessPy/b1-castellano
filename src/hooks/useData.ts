@@ -1,16 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
+import { pickLearner } from '@/lib/solo'
 import { buildParticipantStats, type DataBundle, type ParticipantStats } from '@/lib/stats'
 import { participantsRepo } from '@/repositories'
 import { loadDataBundle } from '@/services/dataBundle'
-import { useUiStore } from '@/store/ui'
 import type { Participant } from '@/types'
 import { useToday } from './useToday'
 
 /** Hooks de leitura reativa: re-renderizam quando o IndexedDB muda. */
 
+/** Perfis visíveis no app: só a aluna (veja `pickLearner`). */
 export function useParticipants(): Participant[] | undefined {
-  return useLiveQuery(() => participantsRepo.list(), [])
+  return useLiveQuery(async () => {
+    const me = pickLearner(await participantsRepo.list())
+    return me ? [me] : []
+  }, [])
 }
 
 export function useDataBundle(): DataBundle | undefined {
@@ -18,8 +22,7 @@ export function useDataBundle(): DataBundle | undefined {
 }
 
 export function useActiveParticipant(participants: Participant[] | undefined): Participant | undefined {
-  const activeId = useUiStore((s) => s.activeParticipantId)
-  return participants?.find((p) => p.id === activeId) ?? participants?.[0]
+  return participants?.[0]
 }
 
 export function useAllStats(bundle: DataBundle | undefined): Record<string, ParticipantStats> | undefined {

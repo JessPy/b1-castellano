@@ -1,14 +1,16 @@
-import { Download, Eye, EyeOff } from 'lucide-react'
+import { CheckCircle2, Download, Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Badge, Segmented } from '@/components/ui/misc'
-import { formatShort } from '@/lib/dates'
+import { NativeSelect } from '@/components/ui/input'
+import { Badge } from '@/components/ui/misc'
+import { formatShort, todayKey } from '@/lib/dates'
 import { downloadBlob } from '@/lib/utils'
 import { B1_GRAMMAR } from '@/data/b1/grammar'
 import { B1_WEEKS, weekById } from '@/data/b1/plan'
 import type { WeekId } from '@/data/b1/types'
 import { cardsTsv, Highlight } from './shared'
+import type { PlanState } from './usePlanState'
 
 const FORMAT_LABEL: Record<string, string> = {
   escolha: 'Escolha entre opções',
@@ -18,7 +20,7 @@ const FORMAT_LABEL: Record<string, string> = {
   situacao: 'Contexto situacional',
 }
 
-export function GrammarTab({ weekId, onWeek }: { weekId: WeekId; onWeek: (w: WeekId) => void }) {
+export function GrammarTab({ weekId, onWeek, state, update }: { weekId: WeekId; onWeek: (w: WeekId) => void; state: PlanState; update: (fn: (s: PlanState) => PlanState) => Promise<void> }) {
   const lesson = B1_GRAMMAR[weekId]
   const week = weekById(weekId)!
   const [shown, setShown] = useState<Record<number, boolean>>({})
@@ -29,17 +31,37 @@ export function GrammarTab({ weekId, onWeek }: { weekId: WeekId; onWeek: (w: Wee
     downloadBlob(new Blob([cardsTsv(cards)], { type: 'text/plain;charset=utf-8' }), ids.length === 1 ? `anki-gramatica-${ids[0]}.txt` : 'anki-gramatica-b1.txt')
   }
 
+  const status = state.lessons[weekId]?.status
+  const setStatus = (s: 'done' | 'hard' | undefined) =>
+    update((st) => {
+      const lessons = { ...st.lessons }
+      if (s) lessons[weekId] = { status: s, at: todayKey() }
+      else delete lessons[weekId]
+      return { ...st, lessons }
+    })
+
   return (
     <div className="flex flex-col gap-4">
-      <Segmented
-        label="Semana"
+      <NativeSelect
+        aria-label="Aula"
         value={weekId}
-        onChange={(v) => {
+        className="max-w-xl"
+        onChange={(e) => {
           setShown({})
-          onWeek(v)
+          onWeek(e.target.value as WeekId)
         }}
-        options={B1_WEEKS.map((w) => ({ value: w.id, label: `${w.n}. ${B1_GRAMMAR[w.id].short}` }))}
-      />
+      >
+        {[1, 2].map((phase) => (
+          <optgroup key={phase} label={phase === 1 ? 'Fase 1 · até a prova escrita' : 'Fase 2 · completar o B1'}>
+            {B1_WEEKS.filter((w) => w.phase === phase).map((w) => (
+              <option key={w.id} value={w.id}>
+                {state.lessons[w.id]?.status === 'done' ? '✓ ' : state.lessons[w.id]?.status === 'hard' ? '⚠ ' : ''}
+                {w.n}. {B1_GRAMMAR[w.id].short}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </NativeSelect>
       <Card className="p-5">
         <p className="text-xs text-muted-foreground">
           Semana {week.n} · {formatShort(week.start)}–{formatShort(week.end)}
@@ -49,6 +71,16 @@ export function GrammarTab({ weekId, onWeek }: { weekId: WeekId; onWeek: (w: Wee
         <div className="lesson mt-3" dangerouslySetInnerHTML={{ __html: lesson.html }} />
         <div className="mt-5 rounded-lg bg-muted/60 p-3 text-sm">
           <strong>Tarefa escrita da semana (formato do exame):</strong> {week.writing}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+          <span className="text-sm font-medium">Como está esta aula?</span>
+          <Button size="sm" variant={status === 'done' ? 'default' : 'outline'} onClick={() => setStatus(status === 'done' ? undefined : 'done')}>
+            <CheckCircle2 /> Estudei e domino
+          </Button>
+          <Button size="sm" variant={status === 'hard' ? 'default' : 'outline'} onClick={() => setStatus(status === 'hard' ? undefined : 'hard')}>
+            <TriangleAlert /> Ainda difícil
+          </Button>
+          {state.lessons[weekId] && <span className="text-xs text-muted-foreground">marcado em {formatShort(state.lessons[weekId].at)}</span>}
         </div>
       </Card>
 
@@ -69,7 +101,7 @@ export function GrammarTab({ weekId, onWeek }: { weekId: WeekId; onWeek: (w: Wee
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{lesson.cardFormats}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          No Anki: Arquivo → Importar → escolha o .txt, tipo de nota <strong>Básico</strong> (não use “Básico e invertido”: o efeito teste vem de produzir a resposta). As etiquetas trazem a semana e o formato. Estes cartões ficam fora dos flashcards do app para não contar gramática como “palavras aprendidas” na competição.
+          No Anki: Arquivo → Importar → escolha o .txt, tipo de nota <strong>Básico</strong> (não use “Básico e invertido”: o efeito teste vem de produzir a resposta). As etiquetas trazem a semana e o formato. Estes cartões ficam fora dos flashcards do app para não contar gramática como “palavras aprendidas”.
         </p>
         <ol className="mt-4 grid gap-3 md:grid-cols-2">
           {lesson.cards.map((c, i) => {

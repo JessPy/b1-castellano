@@ -14,7 +14,7 @@ import type Dexie from 'dexie'
  *     .stores({ activities: 'id, participantId, date, category, sourceId, [participantId+date], tag' })
  *     .upgrade((tx) => tx.table('activities').toCollection().modify((a) => { a.tag ??= '' }))
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export function applyMigrations(db: Dexie) {
   db.version(1).stores({
@@ -34,5 +34,10 @@ export function applyMigrations(db: Dexie) {
     seasons: 'id, status, startDate',
     battles: 'id, date, status',
     meta: 'key',
+  })
+  // v2: escrita corrigida pela IA e arquivo de erros
+  db.version(2).stores({
+    writings: 'id, participantId, date, sourceKey',
+    writingErrors: 'id, participantId, writingId, category, status, date',
   })
 }

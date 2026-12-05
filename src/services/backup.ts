@@ -12,7 +12,7 @@ import type { AudioRecording, Participant } from '@/types'
  *   data.json      → { [tabela]: registros[] }
  *   audio/<id>.<ext> → arquivos de áudio originais, sem conversão
  */
-export const BACKUP_FORMAT_VERSION = 1
+export const BACKUP_FORMAT_VERSION = 2
 export const APP_ID = 'polyglot-duo'
 
 export type BackupKind = 'full' | 'recordings'

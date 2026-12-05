@@ -32,7 +32,7 @@ describe('XP e níveis', () => {
 
 describe('conquistas', () => {
   it('desbloqueia conforme as estatísticas', () => {
-    const keys = unlockedAchievements({ activities: 1, longestStreak: 7, wordsLearned: 99, recordings: 10, studyDays: 3, battlesWon: 0, seasonsCompleted: 0, journeyDays: 5 })
+    const keys = unlockedAchievements({ activities: 1, longestStreak: 7, wordsLearned: 99, recordings: 10, studyDays: 3, writings: 0, errorsFixed: 0, journeyDays: 5 })
     expect(keys).toEqual(['first_activity', 'streak_7', 'recordings_10'])
   })
 })

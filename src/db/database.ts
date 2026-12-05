@@ -16,6 +16,8 @@ import type {
   StudyActivity,
   VocabularyItem,
   WeeklyScore,
+  WritingEntry,
+  WritingError,
 } from '@/types'
 import { applyMigrations } from './migrations'
 
@@ -35,6 +37,8 @@ export class PolyglotDuoDB extends Dexie {
   rewardUnlocks!: EntityTable<RewardUnlock, 'id'>
   seasons!: EntityTable<Season, 'id'>
   battles!: EntityTable<Battle, 'id'>
+  writings!: EntityTable<WritingEntry, 'id'>
+  writingErrors!: EntityTable<WritingError, 'id'>
   meta!: EntityTable<MetaEntry, 'key'>
 
   constructor(name = 'polyglot-duo') {
@@ -61,6 +65,8 @@ export const DATA_TABLES = [
   'rewardUnlocks',
   'seasons',
   'battles',
+  'writings',
+  'writingErrors',
   'meta',
 ] as const
 

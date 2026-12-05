@@ -1,7 +1,8 @@
 // Aulas de gramática (técnica 4P do CAIZ) e flashcards para o Anki. {texto} = destaque.
+import { GRAMMAR_PHASE2 } from "./grammar2"
 import type { GrammarLesson, WeekId } from "./types"
 
-export const B1_GRAMMAR: Record<WeekId, GrammarLesson> = {
+const GRAMMAR_PHASE1: Record<"s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7", GrammarLesson> = {
  "s1": {
   "short": "Perfecto vs. indefinido",
   "title": "Pretérito perfecto (he hablado) vs. pretérito indefinido (hablé)",
@@ -599,3 +600,5 @@ export const B1_GRAMMAR: Record<WeekId, GrammarLesson> = {
   ]
  }
 }
+
+export const B1_GRAMMAR: Record<WeekId, GrammarLesson> = { ...GRAMMAR_PHASE1, ...GRAMMAR_PHASE2 }

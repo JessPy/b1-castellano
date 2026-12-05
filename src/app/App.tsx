@@ -15,7 +15,7 @@ export function App() {
   const onboarded = useLiveQuery(() => metaRepo.get<string>(META_KEYS.onboarded).then((v) => v ?? null), [], 'loading' as const)
   const participants = useParticipants()
   const ready = onboarded !== 'loading' && participants !== undefined
-  const configured = ready && Boolean(onboarded) && participants.length >= 2
+  const configured = ready && Boolean(onboarded) && participants.length >= 1
 
   useParticipantColors(participants, dark)
   useGameEngine(configured)

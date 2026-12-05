@@ -80,7 +80,7 @@ export function SpeakButton({ text, lang = 'es', className }: { text: string; la
 }
 
 // ---------------------------------------------------------------------------
-// Registro dos blocos do dia como atividades (pontuam nas metas do casal)
+// Registro dos blocos do dia como atividades (pontuam nas metas semanais)
 
 const BLOCK_CATEGORY: Record<PlanBlock['kind'], ActivityCategory> = {
   grammar: 'grammar',

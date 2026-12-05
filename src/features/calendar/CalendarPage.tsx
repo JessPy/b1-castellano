@@ -1,4 +1,4 @@
-import { CalendarDays, Dices, Flag, GraduationCap, Swords } from 'lucide-react'
+import { CalendarDays, Dices, Flag, GraduationCap, PenLine } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Heatmap } from '@/components/shared/Heatmap'
 import { MonthGrid, firstOfMonth } from '@/components/shared/MonthGrid'
@@ -49,9 +49,9 @@ export default function CalendarPage() {
       return { p, minutes, studied, goalMet: minutes >= p.dailyGoalMinutes, milestone }
     })
     const challenges = bundle.attempts.filter((a) => a.date === d && a.status === 'completed')
-    const battles = bundle.battles.filter((b) => b.date === d)
+    const writings = bundle.writings.filter((w) => w.date === d && w.correctedAt)
     const due = d >= today ? bundle.vocabulary.filter((v) => (d === today ? v.dueDate <= d : v.dueDate === d)).length : 0
-    return { perP, challenges, battles, due }
+    return { perP, challenges, writings, due }
   }
 
   const sel = dayInfo(selected)
@@ -84,7 +84,7 @@ export default function CalendarPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-0.5 text-[10px] leading-none text-muted-foreground">
-                    {info.battles.length > 0 && <Swords className="size-3" aria-label="Duelo" />}
+                    {info.writings.length > 0 && <PenLine className="size-3" aria-label="Texto corrigido" />}
                     {info.challenges.length > 0 && <Dices className="size-3" aria-label="Desafio" />}
                     {info.perP.some((x) => x.milestone) && <Flag className="size-3" aria-label="Marco de avaliação" />}
                     {info.due > 0 && <GraduationCap className="size-3" aria-label="Revisões pendentes" />}
@@ -100,7 +100,7 @@ export default function CalendarPage() {
               </span>
             ))}
             <span className="flex items-center gap-1">
-              <Swords className="size-3" /> Duelo
+              <PenLine className="size-3" /> Texto corrigido
             </span>
             <span className="flex items-center gap-1">
               <Dices className="size-3" /> Desafio
@@ -145,9 +145,9 @@ export default function CalendarPage() {
               🎯 {participants.find((p) => p.id === c.participantId)?.name}: {CHALLENGE_TYPES[c.challenge.type].label}
             </p>
           ))}
-          {sel.battles.map((b) => (
-            <p key={b.id} className="text-sm">
-              ⚔️ Duelo {b.status === 'completed' ? `— ${participants.find((p) => p.id === b.winnerId)?.name ?? 'empate'}` : 'em andamento'}
+          {sel.writings.map((w) => (
+            <p key={w.id} className="text-sm">
+              ✍️ Texto corrigido{w.score != null ? ` · nota ${w.score}` : ''}: {w.prompt.slice(0, 60) || 'texto livre'}
             </p>
           ))}
           {sel.due > 0 && <p className="text-sm">📚 {sel.due} revisões de flashcards</p>}

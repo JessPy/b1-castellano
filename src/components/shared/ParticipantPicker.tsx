@@ -17,6 +17,8 @@ export function ParticipantPicker({
   allowBoth?: boolean
   className?: string
 }) {
+  // Modo individual: com um único perfil não há o que escolher.
+  if (participants.length <= 1) return null
   const options = [...(allowBoth ? [{ id: 'both', label: 'Ambos', avatar: '👫', slot: 0 }] : []), ...participants.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, slot: p.slot }))]
   return (
     <div role="radiogroup" aria-label="Participante" className={cn('inline-flex max-w-full gap-1 rounded-lg bg-muted p-1', className)}>

@@ -1,6 +1,6 @@
 import type { DateKey } from '@/types'
 
-export type WeekId = 's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7'
+export type WeekId = 's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7' | 's8' | 's9' | 's10' | 's11' | 's12' | 's13' | 's14' | 's15' | 's16' | 's17'
 
 /** Palavra guiada no formato do Método CAIZ. Em `ex`, {texto} marca a palavra-alvo. */
 export interface PlanWord {
@@ -8,16 +8,17 @@ export interface PlanWord {
   /** Dia em que a palavra é apresentada */
   d: DateKey
   w: string
-  ipa: string
+  /** Campos completos do formato CAIZ (fase 1); as palavras da fase 2 usam o formato enxuto. */
+  ipa?: string
   cat: string
   pt: string
-  gram: string
+  gram?: string
   uso: string
   alerta?: string
-  reg: string
-  col: string[][]
+  reg?: string
+  col?: string[][]
   ex: string[][]
-  rel: string
+  rel?: string
 }
 
 export interface GrammarCard {
@@ -54,7 +55,7 @@ export interface ReaderText {
 
 export type BlockKind = 'grammar' | 'words' | 'listening' | 'speaking' | 'writing' | 'reading' | 'review' | 'rest'
 
-/** Um bloco do dia. `goal` indica qual meta semanal do casal o bloco alimenta. */
+/** Um bloco do dia. `goal` indica qual meta semanal o bloco alimenta. */
 export interface PlanBlock {
   key: string
   kind: BlockKind
@@ -69,6 +70,8 @@ export interface PlanBlock {
 export interface PlanWeek {
   id: WeekId
   n: number
+  /** 1 = até a prova escrita; 2 = depois dela, até fechar o conteúdo do B1 */
+  phase: 1 | 2
   start: DateKey
   end: DateKey
   topic: string

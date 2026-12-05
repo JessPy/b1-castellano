@@ -10,9 +10,11 @@ import { SCORE_CATEGORIES } from '@/lib/constants'
 import { addDays, formatLong, startOfWeek } from '@/lib/dates'
 import { countWords } from '@/lib/utils'
 import type { DataBundle } from '@/lib/stats'
-import { B1_PLAN, B1_WEEKS, blocksFor, daysToExam, stripAccents, weekOf, wordsOn } from '@/data/b1/plan'
+import { B1_PLAN, B1_WEEKS, blocksFor, daysToExam, maintenanceBlocks, stripAccents, weekOf, wordsOn } from '@/data/b1/plan'
 import type { BlockKind, PlanBlock, PlanWord } from '@/data/b1/types'
 import type { DateKey, Participant } from '@/types'
+import { CorrectButton, CorrectionView, NoKeyHint, useCorrection } from '@/features/writing/CorrectionView'
+import { hasApiKey } from '@/services/aiCorrection'
 import { CreateCardDialog, Highlight, LevelButtons, SpeakButton, blockActivity, registerBlock, speakingDoneElsewhere, useOwnCards, wordForCard } from './shared'
 import { levelOf, type PlanState } from './usePlanState'
 
@@ -72,7 +74,16 @@ export function TodayTab(props: PlanTabProps) {
           <p className="mt-2 text-sm text-muted-foreground">Leia primeiro as perguntas, depois o texto. Planeje 2 minutos cada redação, use conectores e guarde 5 minutos para revisar acentos. Não deixe nenhuma parte em branco: precisa de 50% em cada destreza.</p>
         </Card>
       ) : !week ? (
-        <AfterPlan day={day} />
+        <>
+          <AfterPlan day={day} />
+          {day > B1_WEEKS[B1_WEEKS.length - 1].end && (
+            <section className="flex flex-col gap-3" aria-label="Blocos de revisão">
+              {maintenanceBlocks(day).map((b) => (
+                <BlockCard key={b.key} block={b} day={day} {...props} />
+              ))}
+            </section>
+          )}
+        </>
       ) : (
         <>
           <div>
@@ -124,8 +135,8 @@ export function TodayTab(props: PlanTabProps) {
 function AfterPlan({ day }: { day: DateKey }) {
   return (
     <Card className="p-6">
-      <h2 className="text-lg font-semibold">{day < B1_WEEKS[0].start ? 'O plano começa em 2 de dezembro' : 'Depois da prova escrita'}</h2>
-      {day > B1_PLAN.exam.date && (
+      <h2 className="text-lg font-semibold">{day < B1_WEEKS[0].start ? 'O plano começa em 2 de dezembro' : 'Plano concluído: revisão contínua'}</h2>
+      {day > B1_WEEKS[0].start && (
         <>
           <p className="mt-2 text-sm text-muted-foreground">{B1_PLAN.after.title}:</p>
           <ul className="mt-2 list-disc pl-5 text-sm">
@@ -153,7 +164,7 @@ function WeekGoals({ bundle, participant, day }: { bundle: DataBundle; participa
           <Progress value={c.ratio * 100} />
         </div>
       ))}
-      <p className="col-span-full text-xs text-muted-foreground">Metas da semana do casal (as mesmas do Dashboard). Os blocos abaixo foram montados para cumprir todas.</p>
+      <p className="col-span-full text-xs text-muted-foreground">Suas metas da semana (as mesmas do Dashboard). Os blocos abaixo foram montados para cumprir todas.</p>
     </Card>
   )
 }
@@ -172,6 +183,9 @@ function BlockCard({ block, day, participant, bundle, state, update, today, goTo
   const future = day > today
   const save = useAction((mins: number, extra?: { wordCount?: number; notes?: string }) => registerBlock(participant, day, block, mins, extra), 'Registrado nas atividades. A pontuação da semana foi atualizada.')
   const saveDraft = () => update((s) => ({ ...s, drafts: { ...s.drafts, [draftKey]: text } }))
+  const correction = useCorrection(bundle.writingErrors)
+  const corrected = block.kind === 'writing' ? bundle.writings.find((w) => w.sourceKey === draftKey && w.correctedAt) : undefined
+  const correctedErrors = corrected ? bundle.writingErrors.filter((e) => e.writingId === corrected.id) : []
 
   let actions: ReactNode = null
   if (block.kind === 'rest') actions = null
@@ -186,7 +200,19 @@ function BlockCard({ block, day, participant, bundle, state, update, today, goTo
           <Button size="sm" disabled={future || words < (block.min ?? 100) || save.pending} onClick={() => save.run(Number(minutes) || block.minutes, { wordCount: words, notes: text })}>
             {act ? 'Atualizar texto' : 'Registrar texto'}
           </Button>
+          <CorrectButton
+            pending={correction.pending}
+            disabled={future || words < 20}
+            label={corrected ? 'Corrigir de novo' : 'Corrigir com IA'}
+            onClick={async () => {
+              await saveDraft()
+              await correction.run({ participantId: participant.id, date: day, prompt: `${block.title}: ${block.task}`, text, wordCount: words, source: 'plan', sourceKey: draftKey }, corrected?.id)
+            }}
+          />
         </div>
+        {!hasApiKey() && <NoKeyHint />}
+        {corrected && corrected.text !== text && <p className="text-xs text-muted-foreground">O texto mudou desde a última correção. Corrija de novo para atualizar o arquivo de erros.</p>}
+        {corrected && <CorrectionView writing={corrected} errors={correctedErrors} compact />}
       </div>
     )
   } else {
@@ -202,6 +228,14 @@ function BlockCard({ block, day, participant, bundle, state, update, today, goTo
       ) : block.kind === 'reading' ? (
         <Button size="sm" variant="outline" onClick={() => goTo('leitor', weekOf(day)?.id)}>
           Abrir Leitor
+        </Button>
+      ) : block.key === 'errors' ? (
+        <Button asChild size="sm" variant="outline">
+          <Link to="/escrita?tab=erros">Abrir meus erros</Link>
+        </Button>
+      ) : block.key === 'review' && !weekOf(day) ? (
+        <Button asChild size="sm" variant="outline">
+          <Link to="/vocabulario">Abrir revisões</Link>
         </Button>
       ) : block.kind === 'grammar' || block.kind === 'review' ? (
         <Button size="sm" variant="outline" onClick={() => goTo('gramatica', weekOf(day)?.id)}>
@@ -274,7 +308,7 @@ function WordCard({ word, participant, bundle, state, update }: PlanTabProps & {
             {word.w} <SpeakButton text={word.w} />
           </p>
           <p className="text-sm text-muted-foreground">
-            <span className="font-serif">{word.ipa}</span> · <Badge>{word.cat}</Badge>
+            {word.ipa && <span className="font-serif">{word.ipa} · </span>}<Badge>{word.cat}</Badge>
           </p>
         </div>
         <LevelButtons value={level} onChange={(v) => update((s) => ({ ...s, lv: { ...s.lv, [key]: v } }))} />
@@ -285,20 +319,22 @@ function WordCard({ word, participant, bundle, state, update }: PlanTabProps & {
       </button>
       {open && (
         <div className="mt-2 flex flex-col gap-3 text-sm">
-          <p><strong>Gramática:</strong> {word.gram}</p>
+          {word.gram && <p><strong>Gramática:</strong> {word.gram}</p>}
           <p><strong>Uso:</strong> {word.uso}</p>
           {word.alerta && <p className="rounded-lg border-l-4 border-warning bg-warning/10 p-3">⚠️ {word.alerta.replace(/^⚠️\s*/, '')}</p>}
-          <p><strong>Conotação e registro:</strong> {word.reg}</p>
-          <div>
-            <strong>Colocações frequentes</strong>
-            <ul className="mt-1 list-disc pl-5">
-              {word.col.map(([es, pt]) => (
-                <li key={es}>
-                  <span className="font-medium">{es}</span> <span className="text-muted-foreground">· {pt}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {word.reg && <p><strong>Conotação e registro:</strong> {word.reg}</p>}
+          {word.col && word.col.length > 0 && (
+            <div>
+              <strong>Colocações frequentes</strong>
+              <ul className="mt-1 list-disc pl-5">
+                {word.col.map(([es, pt]) => (
+                  <li key={es}>
+                    <span className="font-medium">{es}</span> <span className="text-muted-foreground">· {pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div>
             <strong>Frases em contexto</strong>
             <ul className="mt-1 flex flex-col gap-2">
@@ -313,7 +349,7 @@ function WordCard({ word, participant, bundle, state, update }: PlanTabProps & {
               ))}
             </ul>
           </div>
-          <p><strong>Relacionadas</strong> (não estude no mesmo bloco): {word.rel}</p>
+          {word.rel && <p><strong>Relacionadas</strong> (não estude no mesmo bloco): {word.rel}</p>}
           <label className="flex flex-col gap-1">
             <span className="font-medium">Minha mnemônica (se a palavra foi difícil)</span>
             <Input value={mnem} onChange={(e) => setMnem(e.target.value)} onBlur={() => update((s) => ({ ...s, mnem: { ...s.mnem, [word.id]: mnem } }))} placeholder="Uma associação visual ou engraçada…" />

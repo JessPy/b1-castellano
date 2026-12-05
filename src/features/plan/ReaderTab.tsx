@@ -182,7 +182,7 @@ function WordPanel({ sel, sentence, state, setLevel, update, participant, bundle
       </div>
       {guided ? (
         <>
-          <p className="text-muted-foreground"><span className="font-serif">{guided.ipa}</span> · {guided.cat}</p>
+          <p className="text-muted-foreground"><span className="font-serif">{guided.ipa ?? ""}</span>{guided.ipa ? " · " : ""}{guided.cat}</p>
           <p className="font-medium">{guided.pt}</p>
           <p>{guided.uso}</p>
           {guided.alerta && <p className="rounded-lg border-l-4 border-warning bg-warning/10 p-2">⚠️ {guided.alerta.replace(/^⚠️\s*/, '')}</p>}

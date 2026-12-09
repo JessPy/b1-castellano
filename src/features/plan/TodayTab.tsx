@@ -1,14 +1,15 @@
-import { BookOpenText, Brain, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Coffee, Headphones, Layers, Mic, PenLine, RotateCcw, Sparkles } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { BookOpenText, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Coffee, Headphones, Layers, ListChecks, Mic, PartyPopper, PenLine, RotateCcw, Sparkles, Target } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { ProgressRing } from '@/components/shared/ProgressRing'
 import { Card } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { Badge, Progress } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAsync'
 import { SCORE_CATEGORIES } from '@/lib/constants'
 import { addDays, formatLong, startOfWeek } from '@/lib/dates'
-import { countWords } from '@/lib/utils'
+import { cn, countWords } from '@/lib/utils'
 import type { DataBundle } from '@/lib/stats'
 import { B1_PLAN, B1_WEEKS, blocksFor, daysToExam, maintenanceBlocks, stripAccents, weekOf, wordsOn } from '@/data/b1/plan'
 import type { BlockKind, PlanBlock, PlanWord } from '@/data/b1/types'
@@ -38,95 +39,215 @@ export interface PlanTabProps {
   goTo: (tab: string, week?: string) => void
 }
 
+const KIND_LABEL: Record<BlockKind, string> = {
+  grammar: 'Gramática',
+  reading: 'Leitura',
+  review: 'Revisão',
+  words: 'Vocabulário',
+  listening: 'Escuta',
+  speaking: 'Fala',
+  writing: 'Escrita',
+  rest: 'Descanso',
+}
+
+const kindVar = (kind: BlockKind) => ({ '--k': `var(--k-${kind})` }) as CSSProperties
+
+function isBlockDone(bundle: DataBundle, participantId: string, day: DateKey, b: PlanBlock) {
+  return Boolean(blockActivity(bundle.activities, participantId, day, b)) || (b.kind === 'speaking' && speakingDoneElsewhere(bundle.activities, participantId, day, b.min ?? 10))
+}
+
+/** Título de seção com ícone colorido. */
+function SectionHeading({ icon: Icon, kind, title, hint, right }: { icon: typeof Brain; kind: BlockKind; title: ReactNode; hint?: string; right?: ReactNode }) {
+  return (
+    <div className="flex items-end justify-between gap-3" style={kindVar(kind)}>
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_oklab,var(--k)_14%,transparent)] text-[var(--k)]">
+          <Icon className="size-4.5" aria-hidden />
+        </span>
+        <div>
+          <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        </div>
+      </div>
+      {right}
+    </div>
+  )
+}
+
 export function TodayTab(props: PlanTabProps) {
   const { participant, bundle, today, goTo } = props
   const first = B1_WEEKS[0].start
-  const [day, setDay] = useState<DateKey>(today < first ? first : today)
+  const lastEnd = B1_WEEKS[B1_WEEKS.length - 1].end
+  const [day, setDayRaw] = useState<DateKey>(today < first ? first : today)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const setDay = (d: DateKey) => {
+    setOpen({})
+    setDayRaw(d)
+  }
   const week = weekOf(day)
-  const blocks = blocksFor(day)
-  const words = wordsOn(day)
-  const reviewWords = [1, 3, 7].flatMap((n) => wordsOn(addDays(day, -n)))
+  const isExam = day === B1_PLAN.exam.date
+  const all = week ? blocksFor(day) : day > lastEnd ? maintenanceBlocks(day) : []
+  const restBlock = !isExam ? all.find((b) => b.kind === 'rest') : undefined
+  const blocks = all.filter((b) => b.kind !== 'rest')
+  const words = week ? wordsOn(day) : []
+  const reviewWords = week ? [1, 3, 7].flatMap((n) => wordsOn(addDays(day, -n))) : []
   const toExam = daysToExam(today)
 
+  const done = Object.fromEntries(blocks.map((b) => [b.key, isBlockDone(bundle, participant.id, day, b)]))
+  const doneCount = blocks.filter((b) => done[b.key]).length
+  const allDone = blocks.length > 0 && doneCount === blocks.length
+  const leftMin = blocks.filter((b) => !done[b.key]).reduce((x, b) => x + b.minutes, 0)
+  const next = day <= today ? blocks.find((b) => !done[b.key]) : undefined
+  const isOpen = (k: string) => open[k] ?? k === next?.key
+
+  const headline = isExam
+    ? '¡Hoy es el examen escrito! 🍀'
+    : restBlock
+      ? 'Dia de descanso ☕'
+      : !week && day < first
+        ? 'O plano ainda não começou'
+        : day === today
+          ? 'Seu plano de hoje'
+          : day < today
+            ? 'Plano deste dia'
+            : 'Prévia do dia'
+
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon-sm" aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))}>
-            <ChevronLeft />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))}>
-            <ChevronRight />
-          </Button>
-          {day !== today && (
-            <Button variant="ghost" size="sm" onClick={() => setDay(today)}>
-              Hoje
-            </Button>
-          )}
-          <span className="ml-2 text-sm font-medium">{day === today ? 'Hoje · ' : ''}{formatLong(day)}</span>
-        </div>
-        <Badge variant={toExam <= 7 ? 'warning' : 'brand'}>{toExam > 0 ? `Faltam ${toExam} dias para a prova escrita (18/01)` : toExam === 0 ? 'Hoje é a prova escrita!' : 'Prova escrita feita'}</Badge>
-      </div>
-
-      {day === B1_PLAN.exam.date ? (
-        <Card className="p-6">
-          <h2 className="text-lg font-semibold">¡Hoy es el examen escrito! 🍀</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Leia primeiro as perguntas, depois o texto. Planeje 2 minutos cada redação, use conectores e guarde 5 minutos para revisar acentos. Não deixe nenhuma parte em branco: precisa de 50% em cada destreza.</p>
-        </Card>
-      ) : !week ? (
-        <>
-          <AfterPlan day={day} />
-          {day > B1_WEEKS[B1_WEEKS.length - 1].end && (
-            <section className="flex flex-col gap-3" aria-label="Blocos de revisão">
-              {maintenanceBlocks(day).map((b) => (
-                <BlockCard key={b.key} block={b} day={day} {...props} />
-              ))}
-            </section>
-          )}
-        </>
-      ) : (
-        <>
-          <div>
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Semana {week.n} · gramática</p>
-            <h2 className="text-xl font-semibold">{week.topic}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{week.why}</p>
+    <div className="flex flex-col gap-6">
+      {/* Cabeçalho do dia */}
+      <Card className="relative overflow-hidden p-5 sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand/14 via-brand/4 to-transparent" />
+        <div className="relative flex items-start justify-between gap-4 sm:items-center">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon-sm" aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))}>
+                <ChevronLeft />
+              </Button>
+              <Button variant="outline" size="icon-sm" aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))}>
+                <ChevronRight />
+              </Button>
+              {day !== today && (
+                <Button variant="ghost" size="sm" onClick={() => setDay(today)}>
+                  Voltar para hoje
+                </Button>
+              )}
+            </div>
+            <p className="mt-4 text-sm font-medium text-muted-foreground first-letter:uppercase">{formatLong(day)}</p>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{headline}</h2>
+            {week && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Semana {week.n} · {week.topic}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Badge variant={toExam <= 7 && toExam >= 0 ? 'warning' : 'brand'}>
+                {toExam > 0 ? `Faltam ${toExam} dias para a prova escrita` : toExam === 0 ? 'Prova escrita hoje' : week ? `Fase ${week.phase} · ${week.phase === 1 ? 'até a prova' : 'completar o B1'}` : 'Revisão contínua'}
+              </Badge>
+              {blocks.length > 0 && (
+                <Badge variant="outline">
+                  <Clock className="size-3" /> ≈ {blocks.reduce((x, b) => x + b.minutes, 0)} min no total
+                </Badge>
+              )}
+            </div>
           </div>
-
-          <WeekGoals bundle={bundle} participant={participant} day={day} />
-
-          <section className="flex flex-col gap-3" aria-label="Blocos do dia">
-            {blocks.map((b) => (
-              <BlockCard key={b.key} block={b} day={day} {...props} />
-            ))}
-          </section>
-
-          {words.length > 0 && (
-            <section className="flex flex-col gap-3" id="palavras">
-              <div>
-                <h3 className="text-lg font-semibold">Palabras del día <Badge>{words.length}</Badge></h3>
-                <p className="text-sm text-muted-foreground">Leia o uso e as frases em voz alta, faça a recuperação ativa e crie você mesma os cartões. Os cartões que você cria entram nas revisões e contam na meta de vocabulário quando forem aprendidos (3 acertos seguidos).</p>
-              </div>
-              {words.map((w) => (
-                <WordCard key={w.id} word={w} {...props} />
-              ))}
-              <ClozeList title="Recuperação ativa" hint="Sem olhar os cartões acima: complete as frases." words={words} seed={0} />
-            </section>
+          {blocks.length > 0 && (
+            <ProgressRing value={doneCount / blocks.length} size={typeof window !== 'undefined' && window.innerWidth < 640 ? 76 : 108} stroke={typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 10} color={allDone ? 'var(--success)' : 'var(--brand)'} label={`${doneCount} de ${blocks.length} tarefas feitas`}>
+              <span className="tabular text-2xl font-semibold tracking-tight">
+                {doneCount}/{blocks.length}
+              </span>
+              <span className="text-[11px] text-muted-foreground">tarefas</span>
+            </ProgressRing>
           )}
+        </div>
+        {blocks.length > 0 && day <= today && (
+          <div className={cn('relative mt-5 flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm', allDone ? 'bg-success/12 text-success' : 'bg-card/80 ring-1 ring-border')}>
+            {allDone ? (
+              <>
+                <PartyPopper className="size-4 shrink-0" /> <span className="font-medium">¡Día completado! Tudo feito por hoje. Descanse ou adiante uma revisão.</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="size-4 shrink-0 text-brand" />
+                <span>
+                  Próxima: <strong>{next?.title}</strong> <span className="text-muted-foreground">· faltam ≈ {leftMin} min hoje</span>
+                </span>
+              </>
+            )}
+          </div>
+        )}
+      </Card>
 
-          {reviewWords.length > 0 && <ClozeList title="Revisão espaçada" hint="Palavras de 1, 3 e 7 dias atrás. Se errar, volte o nível delas para 1 ou 2." words={reviewWords} seed={1} />}
+      {isExam && (
+        <Card className="p-5">
+          <p className="text-sm leading-relaxed">Leia primeiro as perguntas, depois o texto. Planeje 2 minutos cada redação, use conectores e guarde 5 minutos para revisar acentos. Não deixe nenhuma parte em branco: precisa de 50% em cada destreza. A fase 2 começa amanhã.</p>
+        </Card>
+      )}
+      {restBlock && (
+        <Card className="flex items-center gap-3 p-5" style={kindVar('rest')}>
+          <Coffee className="size-5 text-[var(--k)]" />
+          <p className="text-sm">{restBlock.task}</p>
+        </Card>
+      )}
+      {!week && !isExam && <AfterPlan day={day} />}
 
+      {/* Tarefas do dia */}
+      {blocks.length > 0 && (
+        <section aria-label="Tarefas do dia" className="flex flex-col gap-3">
+          <SectionHeading icon={ListChecks} kind="grammar" title="Tarefas do dia" hint="Na ordem sugerida. Toque numa tarefa para ver o que fazer e registrar." />
+          <ol className="flex flex-col gap-2.5">
+            {blocks.map((b, i) => (
+              <li key={b.key}>
+                <BlockCard block={b} day={day} index={i + 1} isNext={next?.key === b.key} open={isOpen(b.key)} onToggle={() => setOpen((o) => ({ ...o, [b.key]: !isOpen(b.key) }))} {...props} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {words.length > 0 && (
+        <section className="flex flex-col gap-3" id="palavras">
+          <SectionHeading
+            icon={Layers}
+            kind="words"
+            title={
+              <>
+                Palabras del día <Badge className="ml-1">{words.length}</Badge>
+              </>
+            }
+            hint="Leia o uso e as frases em voz alta, depois crie você mesma os cartões."
+          />
+          <div className="grid gap-3 lg:grid-cols-2">
+            {words.map((w) => (
+              <WordCard key={w.id} word={w} {...props} />
+            ))}
+          </div>
+          <ClozeList title="Recuperação ativa" hint="Sem olhar os cartões acima: complete as frases." words={words} seed={0} />
+        </section>
+      )}
+
+      {reviewWords.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <SectionHeading icon={RotateCcw} kind="review" title="Revisão espaçada" hint="Palavras de 1, 3 e 7 dias atrás. Se errar, volte o nível delas para 1 ou 2." />
+          <ClozeList title="Complete as frases" hint="Escreva a palavra que falta." words={reviewWords} seed={1} collapsible />
+        </section>
+      )}
+
+      {week && (
+        <section className="flex flex-col gap-3">
+          <SectionHeading icon={Target} kind="reading" title="Metas da semana" hint="As mesmas do Dashboard. As tarefas acima foram montadas para cumprir todas." />
+          <WeekGoals bundle={bundle} participant={participant} day={day} />
           <p className="text-xs text-muted-foreground">
-            Dica: as aulas e os flashcards de gramática estão em{' '}
+            Aulas e flashcards de gramática em{' '}
             <button className="underline" onClick={() => goTo('gramatica', week.id)}>
               Gramática
             </button>
-            ; o texto da semana está no{' '}
+            ; o texto da semana no{' '}
             <button className="underline" onClick={() => goTo('leitor', week.id)}>
               Leitor
             </button>
             .
           </p>
-        </>
+        </section>
       )}
     </div>
   )
@@ -164,12 +285,11 @@ function WeekGoals({ bundle, participant, day }: { bundle: DataBundle; participa
           <Progress value={c.ratio * 100} />
         </div>
       ))}
-      <p className="col-span-full text-xs text-muted-foreground">Suas metas da semana (as mesmas do Dashboard). Os blocos abaixo foram montados para cumprir todas.</p>
     </Card>
   )
 }
 
-function BlockCard({ block, day, participant, bundle, state, update, today, goTo }: PlanTabProps & { block: PlanBlock; day: DateKey }) {
+function BlockCard({ block, day, index, isNext, open, onToggle, participant, bundle, state, update, today, goTo }: PlanTabProps & { block: PlanBlock; day: DateKey; index: number; isNext: boolean; open: boolean; onToggle: () => void }) {
   const Icon = BLOCK_ICON[block.kind]
   const act = blockActivity(bundle.activities, participant.id, day, block)
   const elsewhere = block.kind === 'speaking' && speakingDoneElsewhere(bundle.activities, participant.id, day, block.min ?? 10)
@@ -259,36 +379,66 @@ function BlockCard({ block, day, participant, bundle, state, update, today, goTo
   }
 
   return (
-    <Card className={done ? 'border-success/40 p-4' : 'p-4'}>
-      <div className="flex items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-          <Icon className="size-4.5" aria-hidden />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{block.title}</span>
-            {block.minutes > 0 && <span className="text-xs text-muted-foreground">≈ {block.minutes} min</span>}
-            {block.goal && <Badge variant="outline">meta: {SCORE_CATEGORIES[block.goal].label}</Badge>}
-            {done && (
-              <Badge variant="success">
-                <CheckCircle2 className="size-3" /> {elsewhere && !act ? 'feito no Speaking Studio' : 'feito'}
-              </Badge>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">{block.task}</p>
+    <Card
+      style={kindVar(block.kind)}
+      className={cn('overflow-hidden border-l-4 border-l-[var(--k)] transition-shadow', isNext && 'shadow-md ring-2 ring-[color-mix(in_oklab,var(--k)_35%,transparent)]', done && 'border-l-success bg-muted/25')}
+    >
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-3.5 text-left transition-colors hover:bg-muted/40 sm:p-4">
+        <span className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_oklab,var(--k)_14%,transparent)] text-[var(--k)]">
+          <Icon className="size-5" aria-hidden />
+          {done && (
+            <span className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-white ring-2 ring-card">
+              <Check className="size-3" strokeWidth={3} />
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-[11px] font-semibold tracking-wide text-[var(--k)] uppercase">
+              {index}. {KIND_LABEL[block.kind]}
+            </span>
+            {isNext && <Badge variant="brand">Próxima</Badge>}
+            {done && <Badge variant="success">{elsewhere && !act ? 'feito no Speaking Studio' : 'feito'}</Badge>}
+          </span>
+          <span className={cn('block font-medium', done && 'text-muted-foreground line-through decoration-1')}>{block.title}</span>
+        </span>
+        {block.minutes > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular">
+            <Clock className="size-3" /> {block.minutes} min
+          </span>
+        )}
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 border-t px-4 pt-3 pb-4 sm:pl-[4.5rem]">
+          <p className="text-sm leading-relaxed">{block.task}</p>
+          {block.goal && (
+            <span className="text-xs text-muted-foreground">
+              Conta na meta de <strong>{SCORE_CATEGORIES[block.goal].label.toLowerCase()}</strong>
+            </span>
+          )}
           {block.kind === 'words' && (
-            <a href="#palavras" className="text-sm underline" onClick={(e) => {
-              e.preventDefault()
-              document.getElementById('palavras')?.scrollIntoView({ behavior: 'smooth' })
-            }}>
+            <a
+              href="#palavras"
+              className="text-sm font-medium text-[var(--k)] underline-offset-4 hover:underline"
+              onClick={(e) => {
+                e.preventDefault()
+                document.getElementById('palavras')?.scrollIntoView({ behavior: 'smooth' })
+              }}
+            >
               Ir para as palavras ↓
             </a>
           )}
           {actions}
           {block.kind === 'speaking' && !done && <p className="text-xs text-muted-foreground">Uma gravação ≥ {block.min} min salva no Speaking Studio (ou uma sessão de Shadowing) já conta sozinha. Use “Registrar sessão” só para prática feita fora do app (aula, intercâmbio).</p>}
-          {future && block.kind !== 'rest' && <p className="text-xs text-muted-foreground"><CalendarCheck className="mr-1 inline size-3" />Dia futuro: dá para ler e preparar, mas o registro só abre no dia.</p>}
+          {future && (
+            <p className="text-xs text-muted-foreground">
+              <CalendarCheck className="mr-1 inline size-3" />
+              Dia futuro: dá para ler e preparar, mas o registro só abre no dia.
+            </p>
+          )}
         </div>
-      </div>
+      )}
     </Card>
   )
 }
@@ -370,21 +520,33 @@ function WordCard({ word, participant, bundle, state, update }: PlanTabProps & {
   )
 }
 
-function ClozeList({ title, hint, words, seed }: { title: string; hint: string; words: PlanWord[]; seed: number }) {
+function ClozeList({ title, hint, words, seed, collapsible }: { title: string; hint: string; words: PlanWord[]; seed: number; collapsible?: boolean }) {
+  const [shown, setShown] = useState(!collapsible)
   return (
     <Card className="p-4">
-      <h3 className="font-semibold">{title}</h3>
-      <p className="mb-3 text-sm text-muted-foreground">{hint}</p>
-      <ol className="flex flex-col gap-3">
-        {words.map((w, i) => (
-          <ClozeItem key={w.id + seed} word={w} pick={(i + seed) % w.ex.length} />
-        ))}
-      </ol>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{title}</h3>
+          <p className="text-sm text-muted-foreground">{hint}</p>
+        </div>
+        {collapsible && (
+          <Button size="sm" variant="outline" onClick={() => setShown((v) => !v)} aria-expanded={shown}>
+            {shown ? 'Esconder' : `Começar (${words.length} frases)`}
+          </Button>
+        )}
+      </div>
+      {shown && (
+        <ol className="mt-4 grid gap-x-6 gap-y-4 lg:grid-cols-2">
+          {words.map((w, i) => (
+            <ClozeItem key={w.id + seed} word={w} pick={(i + seed) % w.ex.length} n={i + 1} />
+          ))}
+        </ol>
+      )}
     </Card>
   )
 }
 
-function ClozeItem({ word, pick }: { word: PlanWord; pick: number }) {
+function ClozeItem({ word, pick, n }: { word: PlanWord; pick: number; n: number }) {
   const [es, pt] = word.ex[pick]
   const answer = es.match(/\{([^}]+)\}/)?.[1] ?? word.w
   const question = es.replace(/\{[^}]+\}/, '_____').replace(/\{([^}]+)\}/g, '$1')
@@ -392,11 +554,14 @@ function ClozeItem({ word, pick }: { word: PlanWord; pick: number }) {
   const [result, setResult] = useState<'ok' | 'bad'>()
   const check = () => setResult(stripAccents(value) === stripAccents(answer) ? 'ok' : 'bad')
   return (
-    <li className="flex flex-col gap-1 text-sm">
-      <span>{question}</span>
+    <li className={cn('flex flex-col gap-1 rounded-lg p-2.5 text-sm ring-1 ring-border', result === 'ok' && 'bg-success/8 ring-success/40', result === 'bad' && 'bg-destructive/6 ring-destructive/30')}>
+      <span>
+        <span className="mr-1.5 text-xs font-semibold text-muted-foreground tabular">{n}.</span>
+        {question}
+      </span>
       <span className="text-xs text-muted-foreground">{pt}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="h-8 max-w-56" value={value} onChange={(e) => { setValue(e.target.value); setResult(undefined) }} onKeyDown={(e) => e.key === 'Enter' && check()} aria-label="Resposta" />
+        <Input className="h-8 min-w-0 flex-1 sm:max-w-56" value={value} onChange={(e) => { setValue(e.target.value); setResult(undefined) }} onKeyDown={(e) => e.key === 'Enter' && check()} aria-label="Resposta" />
         <Button size="sm" variant="outline" onClick={check}>Conferir</Button>
         {result === 'ok' && <span className="font-medium text-success">✓ {answer}</span>}
         {result === 'bad' && <span className="text-destructive">✗ Resposta: <strong>{answer}</strong></span>}

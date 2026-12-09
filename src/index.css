@@ -29,6 +29,15 @@
   --chart-axis: #6b6a66;
   --p1: #2a78d6;
   --p2: #eb6834;
+  /* Cores por tipo de tarefa do plano */
+  --k-grammar: #6250d6;
+  --k-reading: #2a78d6;
+  --k-words: #0f8a7e;
+  --k-listening: #c2410c;
+  --k-speaking: #c0267a;
+  --k-writing: #12823b;
+  --k-review: #a15c07;
+  --k-rest: #6b6a66;
   color-scheme: light;
 }
 
@@ -55,6 +64,14 @@
   --brand: #9085e9;
   --chart-grid: #26262c;
   --chart-axis: #9a99a0;
+  --k-grammar: #9d92f0;
+  --k-reading: #6aa8f0;
+  --k-words: #4fc9bb;
+  --k-listening: #f39a62;
+  --k-speaking: #f07ab8;
+  --k-writing: #5fd187;
+  --k-review: #f0b14a;
+  --k-rest: #9a99a0;
   color-scheme: dark;
 }
 

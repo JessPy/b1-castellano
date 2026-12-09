@@ -105,14 +105,19 @@ export function speakingDoneElsewhere(activities: StudyActivity[], participantId
   return activities.some((a) => a.participantId === participantId && a.date === date && a.category === 'speaking' && a.source !== 'plan' && a.durationMinutes >= minMinutes)
 }
 
-export async function registerBlock(participant: Participant, date: DateKey, block: PlanBlock, minutes: number, extra: { wordCount?: number; notes?: string; description?: string } = {}) {
+/**
+ * Registra um bloco do plano. `date` identifica a aula (data original do cronograma);
+ * `doneOn` é o dia em que ela foi feita de fato (conta nas metas dessa semana). Aulas são sequenciais:
+ * uma aula atrasada feita hoje fica com a data de hoje.
+ */
+export async function registerBlock(participant: Participant, date: DateKey, block: PlanBlock, minutes: number, extra: { wordCount?: number; notes?: string; description?: string } = {}, doneOn: DateKey = date) {
   const week = weekOf(date)
   await activitiesRepo.upsertFromSource('plan', blockSourceId(participant.id, date, block.key), {
     participantId: participant.id,
     category: BLOCK_CATEGORY[block.kind],
-    date,
+    date: doneOn,
     durationMinutes: Math.max(1, Math.round(minutes)),
-    description: extra.description ?? `Plano B1${week ? ` · S${week.n}` : ''}: ${block.title}`,
+    description: extra.description ?? `Plano B1${week ? ` · S${week.n}` : ''}${doneOn !== date ? ` · aula de ${date.slice(8, 10)}/${date.slice(5, 7)}` : ''}: ${block.title}`,
     notes: extra.notes ?? '',
     ...(extra.wordCount != null ? { wordCount: extra.wordCount } : {}),
   })

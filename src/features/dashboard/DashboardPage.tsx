@@ -20,7 +20,7 @@ import { CATEGORY_STATUS, ERROR_CATEGORIES, categoryProgress, per100, writingSer
 import { B1_PLAN, B1_WEEKS, blocksFor, daysToExam, weekOf } from '@/data/b1/plan'
 import { B1ProgressCard } from '@/features/plan/ProgressCard'
 import { b1Progress } from '@/features/plan/progress'
-import { blockActivity, speakingDoneElsewhere } from '@/features/plan/shared'
+import { currentLesson, isBlockDone } from '@/features/plan/sequence'
 import { usePlanState } from '@/features/plan/usePlanState'
 import { vocabularyItemsDue } from './helpers'
 
@@ -62,8 +62,10 @@ export default function DashboardPage() {
   const due = vocabularyItemsDue(bundle, me.id, today)
   const toExam = daysToExam(today)
   const planWeek = weekOf(today)
-  const todayBlocks = blocksFor(today).filter((b) => b.kind !== 'rest')
-  const isDone = (b: (typeof todayBlocks)[number]) => Boolean(blockActivity(bundle.activities, me.id, today, b)) || (b.kind === 'speaking' && speakingDoneElsewhere(bundle.activities, me.id, today, b.min ?? 10))
+  // Aulas sequenciais: mostra a aula pendente (pode ser de um dia que já passou).
+  const lesson = currentLesson(bundle.activities, me.id, today) ?? today
+  const todayBlocks = blocksFor(lesson).filter((b) => b.kind !== 'rest')
+  const isDone = (b: (typeof todayBlocks)[number]) => isBlockDone(bundle.activities, me.id, lesson, b)
   const doneToday = todayBlocks.filter(isDone).length
 
   const series = writingSeries(bundle.writings, bundle.writingErrors)
@@ -119,7 +121,10 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-4">
           <Card className="p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold">Hoje no plano</h2>
+              <h2 className="font-semibold">
+                Hoje no plano
+                {lesson < today && <span className="ml-2 text-xs font-normal text-muted-foreground">aula de {formatShort(lesson)}</span>}
+              </h2>
               {todayBlocks.length > 0 && (
                 <span className="text-sm text-muted-foreground tabular">
                   {doneToday}/{todayBlocks.length}

@@ -10,6 +10,7 @@ import { GrammarTab } from './GrammarTab'
 import { ListeningTab } from './ListeningTab'
 import { ReaderTab } from './ReaderTab'
 import { ScheduleTab } from './ScheduleTab'
+import { currentLesson } from './sequence'
 import { TodayTab, type PlanTabProps } from './TodayTab'
 import { usePlanState } from './usePlanState'
 import { VocabTab } from './VocabTab'
@@ -24,7 +25,8 @@ export default function PlanPage() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') ?? 'hoje'
   const lastWeek = B1_WEEKS[B1_WEEKS.length - 1]
-  const currentWeek = (weekOf(today)?.id ?? (today > lastWeek.end ? lastWeek.id : 's1')) as WeekId
+  const lesson = bundle && participant ? currentLesson(bundle.activities, participant.id, today) : undefined
+  const currentWeek = (weekOf(lesson ?? today)?.id ?? (today > lastWeek.end ? lastWeek.id : 's1')) as WeekId
   const week = (params.get('semana') as WeekId | null) ?? currentWeek
 
   if (!bundle || !state) return <LoadingState />

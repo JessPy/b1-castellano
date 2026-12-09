@@ -5,6 +5,7 @@ import type { GoalTargets } from '@/lib/scoring'
 import { nowIso, uid } from '@/lib/utils'
 import type { Participant } from '@/types'
 import { META_KEYS } from '@/repositories/meta'
+import { DEFAULT_GOALS } from '@/lib/constants'
 
 export type ProfileDraft = Pick<Participant, 'name' | 'avatar' | 'currentLevel' | 'targetLevel' | 'dailyGoalMinutes' | 'weeklyGoalMinutes' | 'color'>
 
@@ -34,4 +35,17 @@ export async function createProfile(data: OnboardingData): Promise<string> {
   })
   emitDataChange()
   return id
+}
+
+/** Primeiro acesso: perfil padrão de espanhol A2 → B1 (nome e avatar podem ser trocados em Configurações). */
+export async function createDefaultProfile(withParticipant = true): Promise<void> {
+  if (!withParticipant) {
+    await db.meta.put({ key: META_KEYS.onboarded, value: nowIso() })
+    emitDataChange()
+    return
+  }
+  await createProfile({
+    profile: { name: 'Estudante', avatar: '🦊', currentLevel: 'A2', targetLevel: 'B1', dailyGoalMinutes: 60, weeklyGoalMinutes: 420, color: 'blue' },
+    goals: { ...DEFAULT_GOALS },
+  })
 }

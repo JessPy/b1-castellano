@@ -17,6 +17,7 @@ import type { DateKey, Participant } from '@/types'
 import { CorrectButton, CorrectionView, NoKeyHint, useCorrection } from '@/features/writing/CorrectionView'
 import { hasApiKey } from '@/services/aiCorrection'
 import { CreateCardDialog, Highlight, LevelButtons, SpeakButton, blockActivity, registerBlock, speakingDoneElsewhere, useOwnCards, wordForCard } from './shared'
+import { LESSON_DAYS, currentLesson, isBlockDone, isLessonDay, lessonIndex, paceOf, type Pace } from './sequence'
 import { levelOf, type PlanState } from './usePlanState'
 
 const BLOCK_ICON: Record<BlockKind, typeof Brain> = {
@@ -52,10 +53,6 @@ const KIND_LABEL: Record<BlockKind, string> = {
 
 const kindVar = (kind: BlockKind) => ({ '--k': `var(--k-${kind})` }) as CSSProperties
 
-function isBlockDone(bundle: DataBundle, participantId: string, day: DateKey, b: PlanBlock) {
-  return Boolean(blockActivity(bundle.activities, participantId, day, b)) || (b.kind === 'speaking' && speakingDoneElsewhere(bundle.activities, participantId, day, b.min ?? 10))
-}
-
 /** Título de seção com ícone colorido. */
 function SectionHeading({ icon: Icon, kind, title, hint, right }: { icon: typeof Brain; kind: BlockKind; title: ReactNode; hint?: string; right?: ReactNode }) {
   return (
@@ -78,12 +75,32 @@ export function TodayTab(props: PlanTabProps) {
   const { participant, bundle, today, goTo } = props
   const first = B1_WEEKS[0].start
   const lastEnd = B1_WEEKS[B1_WEEKS.length - 1].end
-  const [day, setDayRaw] = useState<DateKey>(today < first ? first : today)
+  // Aulas sequenciais: a aba mostra a primeira aula pendente, mesmo que a data original já tenha passado.
+  const current = currentLesson(bundle.activities, participant.id, today)
+  const home = current ?? (today < first ? first : today)
+  const [picked, setPicked] = useState<DateKey | null>(null)
+  const day = picked ?? home
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const setDay = (d: DateKey) => {
     setOpen({})
-    setDayRaw(d)
+    setPicked(d === home ? null : d)
   }
+  const idx = lessonIndex(day)
+  const lessonMode = idx >= 0
+  const step = (delta: number) => {
+    if (lessonMode) {
+      const target = LESSON_DAYS[idx + delta]
+      if (target) return setDay(target)
+      if (delta > 0) return setDay(addDays(day, 1))
+      return
+    }
+    // Fora da lista de aulas (descanso, prova, revisão contínua): volta para a aula mais próxima
+    const near = delta < 0 ? [...LESSON_DAYS].reverse().find((d) => d < day) : LESSON_DAYS.find((d) => d > day)
+    setDay(near ?? addDays(day, delta))
+  }
+  const pace = paceOf(bundle.activities, participant.id, today)
+  // Hoje é descanso ou prova, mas ainda há aula pendente para recuperar
+  const todayOff = (B1_PLAN.restDays.includes(today) || today === B1_PLAN.exam.date) && day !== today
   const week = weekOf(day)
   const isExam = day === B1_PLAN.exam.date
   const all = week ? blocksFor(day) : day > lastEnd ? maintenanceBlocks(day) : []
@@ -93,11 +110,15 @@ export function TodayTab(props: PlanTabProps) {
   const reviewWords = week ? [1, 3, 7].flatMap((n) => wordsOn(addDays(day, -n))) : []
   const toExam = daysToExam(today)
 
-  const done = Object.fromEntries(blocks.map((b) => [b.key, isBlockDone(bundle, participant.id, day, b)]))
+  const done = Object.fromEntries(blocks.map((b) => [b.key, isBlockDone(bundle.activities, participant.id, day, b)]))
   const doneCount = blocks.filter((b) => done[b.key]).length
   const allDone = blocks.length > 0 && doneCount === blocks.length
   const leftMin = blocks.filter((b) => !done[b.key]).reduce((x, b) => x + b.minutes, 0)
-  const next = day <= today ? blocks.find((b) => !done[b.key]) : undefined
+  // Pode registrar qualquer aula do plano (adiantar é permitido); dias fora do plano só até hoje.
+  const canDo = lessonMode || day <= today
+  const next = canDo ? blocks.find((b) => !done[b.key]) : undefined
+  const isCurrent = day === current
+  const nextLesson = lessonMode ? LESSON_DAYS[idx + 1] : undefined
   const isOpen = (k: string) => open[k] ?? k === next?.key
 
   const headline = isExam
@@ -106,11 +127,17 @@ export function TodayTab(props: PlanTabProps) {
       ? 'Dia de descanso ☕'
       : !week && day < first
         ? 'O plano ainda não começou'
-        : day === today
-          ? 'Seu plano de hoje'
-          : day < today
-            ? 'Plano deste dia'
-            : 'Prévia do dia'
+        : isCurrent && day < today
+          ? 'Continue de onde parou'
+          : isCurrent || (day === today && !lessonMode)
+            ? 'Seu plano de hoje'
+            : lessonMode && current && day < current
+              ? 'Aula anterior'
+              : lessonMode
+                ? 'Próxima aula'
+                : day < today
+                  ? 'Plano deste dia'
+                  : 'Prévia do dia'
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,19 +147,28 @@ export function TodayTab(props: PlanTabProps) {
         <div className="relative flex items-start justify-between gap-4 sm:items-center">
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon-sm" aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))}>
+              <Button variant="outline" size="icon-sm" aria-label="Aula anterior" onClick={() => step(-1)}>
                 <ChevronLeft />
               </Button>
-              <Button variant="outline" size="icon-sm" aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))}>
+              <Button variant="outline" size="icon-sm" aria-label="Próxima aula" onClick={() => step(1)}>
                 <ChevronRight />
               </Button>
-              {day !== today && (
-                <Button variant="ghost" size="sm" onClick={() => setDay(today)}>
-                  Voltar para hoje
+              {day !== home && (
+                <Button variant="ghost" size="sm" onClick={() => setDay(home)}>
+                  Voltar para a aula atual
                 </Button>
               )}
             </div>
-            <p className="mt-4 text-sm font-medium text-muted-foreground first-letter:uppercase">{formatLong(day)}</p>
+            <p className="mt-4 text-sm font-medium text-muted-foreground first-letter:uppercase">
+              {lessonMode ? (
+                <>
+                  Aula {idx + 1} de {LESSON_DAYS.length}
+                  <span className="font-normal"> · {day === today ? 'prevista para hoje' : `prevista para ${formatLong(day)}`}</span>
+                </>
+              ) : (
+                formatLong(day)
+              )}
+            </p>
             <h2 className="text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{headline}</h2>
             {week && (
               <p className="mt-1 text-sm text-muted-foreground">
@@ -159,17 +195,24 @@ export function TodayTab(props: PlanTabProps) {
             </ProgressRing>
           )}
         </div>
-        {blocks.length > 0 && day <= today && (
+        {pace && <PaceNote pace={pace} />}
+        {blocks.length > 0 && canDo && (
           <div className={cn('relative mt-5 flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm', allDone ? 'bg-success/12 text-success' : 'bg-card/80 ring-1 ring-border')}>
             {allDone ? (
               <>
-                <PartyPopper className="size-4 shrink-0" /> <span className="font-medium">¡Día completado! Tudo feito por hoje. Descanse ou adiante uma revisão.</span>
+                <PartyPopper className="size-4 shrink-0" />
+                <span className="font-medium">{isCurrent || day === today ? '¡Aula completada! Tudo feito por hoje.' : 'Aula completada.'}</span>
+                {nextLesson && (isCurrent || day === today) && (
+                  <Button size="sm" variant="ghost" className="ml-auto text-success" onClick={() => setDay(nextLesson)}>
+                    Adiantar a próxima <ChevronRight />
+                  </Button>
+                )}
               </>
             ) : (
               <>
                 <Sparkles className="size-4 shrink-0 text-brand" />
                 <span>
-                  Próxima: <strong>{next?.title}</strong> <span className="text-muted-foreground">· faltam ≈ {leftMin} min hoje</span>
+                  Próxima: <strong>{next?.title}</strong> <span className="text-muted-foreground">· faltam ≈ {leftMin} min nesta aula</span>
                 </span>
               </>
             )}
@@ -177,6 +220,12 @@ export function TodayTab(props: PlanTabProps) {
         )}
       </Card>
 
+      {todayOff && (
+        <Card className="flex items-center gap-3 p-5" style={kindVar('rest')}>
+          <Coffee className="size-5 shrink-0 text-[var(--k)]" />
+          <p className="text-sm">{today === B1_PLAN.exam.date ? 'Hoje é a prova escrita: nada de estudo novo. A aula pendente espera por você amanhã.' : 'Hoje é dia de descanso. Se quiser, aproveite para recuperar a aula pendente abaixo.'}</p>
+        </Card>
+      )}
       {isExam && (
         <Card className="p-5">
           <p className="text-sm leading-relaxed">Leia primeiro as perguntas, depois o texto. Planeje 2 minutos cada redação, use conectores e guarde 5 minutos para revisar acentos. Não deixe nenhuma parte em branco: precisa de 50% em cada destreza. A fase 2 começa amanhã.</p>
@@ -192,8 +241,8 @@ export function TodayTab(props: PlanTabProps) {
 
       {/* Tarefas do dia */}
       {blocks.length > 0 && (
-        <section aria-label="Tarefas do dia" className="flex flex-col gap-3">
-          <SectionHeading icon={ListChecks} kind="grammar" title="Tarefas do dia" hint="Na ordem sugerida. Toque numa tarefa para ver o que fazer e registrar." />
+        <section aria-label="Tarefas da aula" className="flex flex-col gap-3">
+          <SectionHeading icon={ListChecks} kind="grammar" title="Tarefas da aula" hint="Na ordem sugerida. Toque numa tarefa para ver o que fazer e registrar." />
           <ol className="flex flex-col gap-2.5">
             {blocks.map((b, i) => (
               <li key={b.key}>
@@ -253,6 +302,36 @@ export function TodayTab(props: PlanTabProps) {
   )
 }
 
+function PaceNote({ pace }: { pace: Pace }) {
+  const { behind, lessonsLeft, daysLeft, deadlineLabel, status, doubleDays } = pace
+  const late = behind > 0 ? `${behind} ${behind === 1 ? 'aula atrasada' : 'aulas atrasadas'}` : 'Em dia'
+  const text =
+    daysLeft === 0
+      ? `O cronograma terminou. Faltam ${lessonsLeft} ${lessonsLeft === 1 ? 'aula' : 'aulas'}: siga na ordem até concluir.`
+      : status === 'ok'
+        ? behind > 0
+          ? `Dá tempo de terminar até ${deadlineLabel}: ${lessonsLeft} aulas para ${daysLeft} dias de estudo.`
+          : `Dá tempo de terminar até ${deadlineLabel} no ritmo normal.`
+        : status === 'tight'
+          ? `Ainda dá tempo até ${deadlineLabel}, mas só fazendo 2 aulas em ${doubleDays} dos ${daysLeft} dias que restam (ou usando os dias de descanso).`
+          : `Não dá tempo de fazer todas as ${lessonsLeft} aulas até ${deadlineLabel} (${daysLeft} dias). Priorize gramática, treino de prova e writing; o resto segue depois.`
+  const tone = daysLeft === 0 || status === 'tight' ? 'warning' : status === 'late' ? 'destructive' : 'success'
+  return (
+    <div
+      className={cn(
+        'relative mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2.5 text-sm',
+        tone === 'success' && 'bg-success/10',
+        tone === 'warning' && 'bg-warning/12',
+        tone === 'destructive' && 'bg-destructive/10',
+      )}
+    >
+      <CalendarCheck className={cn('size-4 shrink-0', tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : 'text-destructive')} />
+      <strong className="font-medium">{late}</strong>
+      <span className="text-muted-foreground">· {text}</span>
+    </div>
+  )
+}
+
 function AfterPlan({ day }: { day: DateKey }) {
   return (
     <Card className="p-6">
@@ -293,6 +372,8 @@ function BlockCard({ block, day, index, isNext, open, onToggle, participant, bun
   const Icon = BLOCK_ICON[block.kind]
   const act = blockActivity(bundle.activities, participant.id, day, block)
   const elsewhere = block.kind === 'speaking' && speakingDoneElsewhere(bundle.activities, participant.id, day, block.min ?? 10)
+  // Aula feita hoje conta nas metas de hoje; ao atualizar, mantém a data em que foi registrada.
+  const doneOn = act?.date ?? (day < today || isLessonDay(day) ? today : day)
   const done = Boolean(act) || elsewhere
   const [minutes, setMinutes] = useState(String(block.minutes))
   const draftKey = `${day}:${block.key}`
@@ -300,8 +381,8 @@ function BlockCard({ block, day, index, isNext, open, onToggle, participant, bun
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setText(state.drafts[draftKey] ?? act?.notes ?? ''), [draftKey])
   const words = countWords(text)
-  const future = day > today
-  const save = useAction((mins: number, extra?: { wordCount?: number; notes?: string }) => registerBlock(participant, day, block, mins, extra), 'Registrado nas atividades. A pontuação da semana foi atualizada.')
+  const future = day > today && !isLessonDay(day)
+  const save = useAction((mins: number, extra?: { wordCount?: number; notes?: string }) => registerBlock(participant, day, block, mins, extra, doneOn), 'Registrado nas atividades. A pontuação da semana foi atualizada.')
   const saveDraft = () => update((s) => ({ ...s, drafts: { ...s.drafts, [draftKey]: text } }))
   const correction = useCorrection(bundle.writingErrors)
   const corrected = block.kind === 'writing' ? bundle.writings.find((w) => w.sourceKey === draftKey && w.correctedAt) : undefined
@@ -326,7 +407,7 @@ function BlockCard({ block, day, index, isNext, open, onToggle, participant, bun
             label={corrected ? 'Corrigir de novo' : 'Corrigir com IA'}
             onClick={async () => {
               await saveDraft()
-              await correction.run({ participantId: participant.id, date: day, prompt: `${block.title}: ${block.task}`, text, wordCount: words, source: 'plan', sourceKey: draftKey }, corrected?.id)
+              await correction.run({ participantId: participant.id, date: doneOn, prompt: `${block.title}: ${block.task}`, text, wordCount: words, source: 'plan', sourceKey: draftKey }, corrected?.id)
             }}
           />
         </div>

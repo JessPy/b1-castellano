@@ -25,3 +25,6 @@ dist-ssr
 
 # Material de terceiros e conversas exportadas (não publicar)
 metodo/
+
+# Backups pessoais (ficam em um repositório privado)
+data/

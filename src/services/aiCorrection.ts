@@ -48,6 +48,22 @@ const CorrectionSchema = z.object({
   estimated_level: z.enum(['A2', 'A2+', 'B1', 'B1+', 'B2']),
 })
 
+// Só o esquema, sem o `parse` do SDK: ele leria o JSON antes de podermos checar o stop_reason,
+// e uma resposta cortada viraria um erro de sintaxe em vez de uma mensagem clara.
+const { type: formatType, schema: formatSchema } = betaZodOutputFormat(CorrectionSchema)
+const OUTPUT_FORMAT = { type: formatType, schema: formatSchema }
+
+/** O limite inclui o raciocínio do modelo, não só o JSON; por isso a folga (e o streaming, para não dar timeout). */
+const MAX_TOKENS = 64000
+
+function parseCorrection(json: string) {
+  try {
+    return CorrectionSchema.parse(JSON.parse(json))
+  } catch {
+    throw new AiCorrectionError('Não foi possível ler a correção. Tente de novo.')
+  }
+}
+
 const CATEGORY_GUIDE = ERROR_CATEGORY_KEYS.map((k) => `- ${k}: ${ERROR_CATEGORIES[k].label}${ERROR_CATEGORIES[k].hint ? ` (${ERROR_CATEGORIES[k].hint})` : ''}`).join('\n')
 
 const SYSTEM_PROMPT = `Você é professor(a) de espanhol e corrige textos de uma aluna brasileira que mora em Sevilha e se prepara para a prova escrita de Español B1 do Instituto de Idiomas da Universidad de Sevilla (2 tarefas de ~120 palavras: e-mails, mensagens, relatos, opinião).
@@ -91,15 +107,15 @@ export async function correctWriting(input: CorrectionInput): Promise<Correction
 
   let response
   try {
-    response = await client.beta.messages.parse({
+    response = await client.beta.messages.stream({
       model: AI_MODEL,
-      max_tokens: 16000,
+      max_tokens: MAX_TOKENS,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'medium', format: betaZodOutputFormat(CorrectionSchema) },
+      output_config: { effort: 'medium', format: OUTPUT_FORMAT },
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: userMessage }],
-    })
+    }).finalMessage()
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new AiCorrectionError('A chave da API foi recusada. Confira a chave em Configurações → Correção com IA.')
     if (err instanceof Anthropic.PermissionDeniedError) throw new AiCorrectionError('A chave não tem permissão para usar este modelo.')
@@ -112,8 +128,7 @@ export async function correctWriting(input: CorrectionInput): Promise<Correction
 
   if (response.stop_reason === 'refusal') throw new AiCorrectionError('O modelo não quis corrigir este texto. Revise o conteúdo e tente de novo.')
   if (response.stop_reason === 'max_tokens') throw new AiCorrectionError('A correção ficou longa demais e foi cortada. Tente com um texto menor.')
-  const out = response.parsed_output
-  if (!out) throw new AiCorrectionError('Não foi possível ler a correção. Tente de novo.')
+  const out = parseCorrection(response.content.map((block) => (block.type === 'text' ? block.text : '')).join(''))
 
   return {
     correctedText: out.corrected_text,

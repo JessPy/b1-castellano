@@ -42,7 +42,7 @@ export function ScheduleTab({ participant, bundle, today, goTo }: PlanTabProps) 
               <tr><td className="py-1.5 pr-3 text-muted-foreground">Retenção · {DEFAULT_GOALS.retentionPercent}%</td><td>Revisões diárias dos seus cartões (aba Vocabulário do app)</td></tr>
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-muted-foreground">Valores das metas padrão; se vocês mudaram as metas em Configurações, valem as de vocês.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Valores das metas padrão; se você mudou as metas em Configurações, valem as suas.</p>
         </Card>
       </div>
 

@@ -95,7 +95,7 @@ export function RecordingLibrary({ participant, recordings, evaluations }: { par
                   {r.topic && <Badge variant="outline">{r.topic}</Badge>}
                   {ev ? (
                     <Badge variant="brand">
-                      <Star className="size-3" /> {evaluationTotal(ev)}/20 · {ev.evaluator === 'self' ? 'autoavaliação' : 'parceiro'}
+                      <Star className="size-3" /> {evaluationTotal(ev)}/20 · {ev.evaluator === 'self' ? 'autoavaliação' : 'outra pessoa'}
                     </Badge>
                   ) : (
                     <Badge>Sem avaliação</Badge>

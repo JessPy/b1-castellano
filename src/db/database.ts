@@ -21,7 +21,7 @@ import type {
 } from '@/types'
 import { applyMigrations } from './migrations'
 
-export class PolyglotDuoDB extends Dexie {
+export class EspanolB1DB extends Dexie {
   participants!: EntityTable<Participant, 'id'>
   goals!: EntityTable<PersonalGoal, 'id'>
   activities!: EntityTable<StudyActivity, 'id'>
@@ -41,13 +41,14 @@ export class PolyglotDuoDB extends Dexie {
   writingErrors!: EntityTable<WritingError, 'id'>
   meta!: EntityTable<MetaEntry, 'key'>
 
+  /** Não renomear o banco: o navegador abriria um banco vazio e o progresso ficaria inacessível. */
   constructor(name = 'polyglot-duo') {
     super(name)
     applyMigrations(this)
   }
 }
 
-export const db = new PolyglotDuoDB()
+export const db = new EspanolB1DB()
 
 /** Tabelas de dados estruturados incluídas no backup (os blobs vão como arquivos separados). */
 export const DATA_TABLES = [

@@ -17,7 +17,7 @@ export function EvaluationFields({ value, onChange }: { value: EvaluationInput; 
       <div className="flex gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Quem avaliou">
         {(['self', 'partner'] as const).map((e) => (
           <button key={e} role="radio" aria-checked={value.evaluator === e} onClick={() => onChange({ ...value, evaluator: e })} className={cn('h-8 flex-1 rounded-md text-sm font-medium text-muted-foreground', value.evaluator === e && 'bg-card text-foreground shadow-sm')}>
-            {e === 'self' ? 'Autoavaliação' : 'Avaliação do parceiro'}
+            {e === 'self' ? 'Autoavaliação' : 'Avaliação de outra pessoa'}
           </button>
         ))}
       </div>
@@ -34,7 +34,7 @@ export function EvaluationFields({ value, onChange }: { value: EvaluationInput; 
         <span>Total</span>
         <span className="tabular font-semibold">{total}/20</span>
       </div>
-      <p className="text-xs text-muted-foreground">Notas manuais, dadas por vocês. Não há análise automática do áudio.</p>
+      <p className="text-xs text-muted-foreground">Notas manuais. Não há análise automática do áudio.</p>
     </div>
   )
 }

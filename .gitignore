@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Material de terceiros e conversas exportadas (não publicar)
+metodo/

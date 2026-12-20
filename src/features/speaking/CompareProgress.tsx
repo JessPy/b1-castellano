@@ -54,7 +54,7 @@ export function CompareProgress({ participant, recordings, evaluations, initial 
         <AudioPlayer recordingId={r.id} fallbackDuration={r.durationSeconds} compact />
         {r.topic && <p className="text-sm"><span className="text-muted-foreground">Tema:</span> {r.topic}</p>}
         <p className="min-h-5 text-sm whitespace-pre-line text-muted-foreground">{r.notes || 'Sem observações.'}</p>
-        <p className="text-sm">{e ? <>Avaliação: <strong className="tabular">{evaluationTotal(e)}/20</strong> ({e.evaluator === 'self' ? 'autoavaliação' : 'parceiro'})</> : <span className="text-muted-foreground">Sem avaliação</span>}</p>
+        <p className="text-sm">{e ? <>Avaliação: <strong className="tabular">{evaluationTotal(e)}/20</strong> ({e.evaluator === 'self' ? 'autoavaliação' : 'outra pessoa'})</> : <span className="text-muted-foreground">Sem avaliação</span>}</p>
       </Card>
     ) : null
 
@@ -109,7 +109,7 @@ export function CompareProgress({ participant, recordings, evaluations, initial 
               {delta(evaluationTotal(eo), evaluationTotal(en))}
             </div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Autoavaliações e avaliações do parceiro — não são análises automáticas.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Autoavaliações e avaliações de outras pessoas — não são análises automáticas.</p>
         </Card>
       )}
     </div>

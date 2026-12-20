@@ -2,7 +2,7 @@ import type { Participant } from '@/types'
 
 /**
  * O app acompanha uma única pessoa estudando espanhol.
- * Dados antigos do modo casal continuam no banco (e no backup), mas o app mostra só a aluna:
+ * Se o banco tiver mais de um perfil, o app mostra só o principal:
  * o primeiro perfil de espanhol, ou o primeiro perfil se nenhum estudar espanhol.
  */
 export function pickLearner(participants: Participant[]): Participant | undefined {

@@ -1,9 +1,23 @@
 # Mi Español B1
 
-Plataforma pessoal para acompanhar **o meu** progresso no espanhol até fechar o nível B1 (antes era o "Polyglot Duo", para um casal).
-100% no navegador: sem backend e sem login. A única parte paga é opcional: a correção de textos com a API do Claude, usando a sua própria chave.
+[![Deploy](https://github.com/JessPy/b1-castellano/actions/workflows/deploy.yml/badge.svg)](https://github.com/JessPy/b1-castellano/actions/workflows/deploy.yml)
 
-> **Modo solo:** o app mostra só a aluna (o primeiro perfil que estuda espanhol). Perfis do antigo modo casal continuam no banco até serem apagados em *Configurações → Dados*.
+Plataforma pessoal de estudo de espanhol, do A2 ao **B1**: plano de aulas diário, vocabulário com repetição espaçada, gravação de fala, escrita com correção por IA e acompanhamento do progresso.
+
+**[Abrir o app](https://jesspy.github.io/b1-castellano/)**
+
+Roda 100% no navegador, sem backend e sem login. A correção de textos com a API do Claude é opcional e usa a sua própria chave.
+
+## Funcionalidades
+
+- **Plano B1:** 17 semanas de gramática, vocabulário, leitura e escuta, com treino para a prova
+- **Escrita:** correção por IA, arquivo de erros com treino e evolução por categoria
+- **Speaking:** gravador, biblioteca de áudios e shadowing
+- **Flashcards:** repetição espaçada (SM-2 simplificado) e importação/exportação CSV
+- **Progresso:** metas semanais, pontuação, sequência de dias, conquistas e gráficos
+- **Backup:** exportação e restauração de todos os dados em ZIP
+
+**Stack:** React, TypeScript, Vite, Tailwind CSS, Dexie (IndexedDB), Zustand, Recharts e Vitest.
 
 ## Rodando
 
@@ -24,9 +38,9 @@ src/
   app/            rotas (hash router, páginas com lazy loading) e App raiz
   components/ui   design system (padrão shadcn/ui sobre Radix + Tailwind)
   components/     layout, gráficos (Recharts) e componentes compartilhados
-  features/       uma pasta por página (dashboard, study, vocabulary, challenges, speaking, battle, ...)
+  features/       uma pasta por página (dashboard, study, vocabulary, challenges, speaking, writing, ...)
   hooks/          hooks de dados reativos, gravador (MediaRecorder), tema, timer, motor de jogo
-  lib/            regras de negócio puras e testadas (pontuação, SRS, gamificação, temporadas, CSV, datas)
+  lib/            regras de negócio puras e testadas (pontuação, SRS, gamificação, CSV, datas)
   db/             schema Dexie, migrations versionadas e barramento de eventos
   repositories/   única camada que acessa o IndexedDB
   services/       motor de jogo, backup/restauração, onboarding
@@ -34,7 +48,7 @@ src/
   store/          Zustand: preferências simples (tema, perfil ativo) no localStorage
 ```
 
-Fluxo: UI → hooks → repositories → Dexie (IndexedDB). Toda mutação emite um evento; o **motor de jogo** (`services/gameEngine.ts`) recalcula de forma idempotente o placar semanal, fecha temporadas, libera recompensas e desbloqueia conquistas.
+Fluxo: UI → hooks → repositories → Dexie (IndexedDB). Toda mutação emite um evento; o **motor de jogo** (`services/gameEngine.ts`) recalcula de forma idempotente a pontuação semanal e desbloqueia conquistas.
 
 ## Plano Español B1 (aba "Plano B1")
 
@@ -92,7 +106,6 @@ SM-2 simplificado (estilo Anki), documentado em `src/lib/srs.ts`. Importação/e
 
 - **XP** derivado dos registros (`lib/gamification.ts`), níveis de jogo (Semente → Lenda), independentes do CEFR.
 - **Streak** e **conquistas** (página Conquistas), incluindo "Pluma ativa" (10 textos corrigidos) e "Erro superado" (25 erros superados).
-- Temporadas, duelos e recompensas do modo casal foram removidos.
 
 ## Dados, gravações e backup
 

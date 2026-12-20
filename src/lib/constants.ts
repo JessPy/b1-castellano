@@ -108,7 +108,7 @@ export const REWARD_CONDITIONS: Record<RewardCondition, { label: string; categor
   monthly_winner: { label: 'Vencedor do mês', category: 'monthly', hint: 'Maior soma de pontos semanais no mês' },
   season_winner: { label: 'Vencedor da temporada', category: 'quarterly', hint: 'Quem vencer a temporada' },
   coop_weekly: { label: 'Meta conjunta (80+ pontos cada)', category: 'cooperative', hint: 'Os dois fazem 80 pontos ou mais na semana' },
-  manual: { label: 'Liberação manual', category: 'special', hint: 'Vocês liberam quando quiserem' },
+  manual: { label: 'Liberação manual', category: 'special', hint: 'Você libera quando quiser' },
 }
 
 export const REWARD_CATEGORIES: Record<RewardCategory, string> = {

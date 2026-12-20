@@ -257,7 +257,7 @@ function DataManagement({ learnerId }: { learnerId?: string }) {
       const blob = await exportBackup(kind, setProgress)
       const now = new Date()
       const stamp = `${todayKey(now)}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`
-      downloadBlob(blob, `polyglot-duo-${kind === 'full' ? 'backup' : 'gravacoes'}-${stamp}.zip`)
+      downloadBlob(blob, `mi-espanol-b1-${kind === 'full' ? 'backup' : 'gravacoes'}-${stamp}.zip`)
       toast.success('Backup gerado.', { description: `${formatBytes(blob.size)}. Guarde o arquivo em um lugar seguro (nuvem, e-mail, pendrive).` })
       setStorageTick((t) => t + 1)
     } catch (err) {
@@ -376,7 +376,7 @@ function DataManagement({ learnerId }: { learnerId?: string }) {
 
       {others && others.length > 0 && (
         <Card className="p-5">
-          <p className="font-semibold">Perfis do antigo modo casal</p>
+          <p className="font-semibold">Outros perfis neste navegador</p>
           <p className="mb-4 text-sm text-muted-foreground">
             {others.map((p) => `${p.avatar} ${p.name}`).join(', ')}: os dados continuam guardados (e no backup), mas não aparecem mais no app. Se não precisar deles, exporte um backup e apague.
           </p>
@@ -389,7 +389,7 @@ function DataManagement({ learnerId }: { learnerId?: string }) {
       <ConfirmDialog
         open={removeOthers}
         onOpenChange={setRemoveOthers}
-        title="Apagar os perfis antigos?"
+        title="Apagar os outros perfis?"
         description="Remove definitivamente os perfis que não são o seu e todos os registros, flashcards, gravações e textos deles. Os seus dados não mudam."
         confirmLabel="Apagar"
         destructive

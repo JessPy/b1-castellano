@@ -1,5 +1,5 @@
 /**
- * Modelos de dados do Polyglot Duo.
+ * Modelos de dados do Mi Español B1.
  * Datas de calendário usam o formato local `yyyy-MM-dd` (DateKey) para respeitar o fuso horário do usuário.
  * Instantes usam ISO 8601 completo (`toISOString`).
  */

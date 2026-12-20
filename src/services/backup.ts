@@ -13,6 +13,7 @@ import type { AudioRecording, Participant } from '@/types'
  *   audio/<id>.<ext> → arquivos de áudio originais, sem conversão
  */
 export const BACKUP_FORMAT_VERSION = 2
+/** Identificador gravado nos backups. Não renomear: backups já exportados deixariam de ser aceitos. */
 export const APP_ID = 'polyglot-duo'
 
 export type BackupKind = 'full' | 'recordings'
@@ -119,7 +120,7 @@ export async function readBackup(file: Blob): Promise<ParsedBackup> {
   } catch {
     throw new BackupValidationError('Não foi possível ler os dados do backup (JSON inválido).')
   }
-  if (manifest.app !== APP_ID) throw new BackupValidationError('Este arquivo não é um backup do Polyglot Duo.')
+  if (manifest.app !== APP_ID) throw new BackupValidationError('Este arquivo não é um backup do Mi Español B1.')
   if (typeof manifest.formatVersion !== 'number' || manifest.formatVersion > BACKUP_FORMAT_VERSION)
     throw new BackupValidationError('Backup criado por uma versão mais nova do app. Atualize antes de importar.')
   if (manifest.kind !== 'full' && manifest.kind !== 'recordings') throw new BackupValidationError('Tipo de backup desconhecido.')

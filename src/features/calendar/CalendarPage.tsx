@@ -59,7 +59,7 @@ export default function CalendarPage() {
 
   return (
     <PageTransition>
-      <PageHeader title="Calendário" icon={CalendarDays} description="Dias estudados, metas, desafios, duelos, revisões e marcos de avaliação." />
+      <PageHeader title="Calendário" icon={CalendarDays} description="Dias estudados, metas, desafios, revisões e marcos de avaliação." />
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <Card className="p-3 sm:p-4">
           <MonthGrid

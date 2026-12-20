@@ -2,7 +2,7 @@ import { db } from '@/db/database'
 import { pickLearner } from '@/lib/solo'
 import type { DataBundle } from '@/lib/stats'
 
-/** Carrega os dados estruturados da aluna (sem blobs de áudio). Perfis antigos do modo casal ficam de fora. */
+/** Carrega os dados estruturados da aluna (sem blobs de áudio). Outros perfis ficam de fora. */
 export async function loadDataBundle(): Promise<DataBundle> {
   const [all, goals, activities, reviews, vocabulary, recordings, evaluations, attempts, weeklyScores, writings, writingErrors] = await Promise.all([
     db.participants.orderBy('slot').toArray(),

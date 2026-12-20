@@ -257,7 +257,7 @@ export function drawChallenge({ language, level, type, types, rng = Math.random 
     }
     case 'describe': {
       const target = pickRandom(cat.describe[band], rng)
-      return { ...base, title: 'Descreva sem dizer', description: 'Explique o conceito sem dizer a palavra. Seu parceiro tenta adivinhar.', target, suggestedMinutes: 2 }
+      return { ...base, title: 'Descreva sem dizer', description: 'Explique o conceito sem dizer a palavra. Quem ouvir a gravação deve conseguir adivinhar.', target, suggestedMinutes: 2 }
     }
     case 'writing': {
       const topic = pickRandom(cat.writing[band], rng)

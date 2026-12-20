@@ -158,7 +158,7 @@ export default function SpeakingPage() {
 
           <ChartCard
             title="Evolução das avaliações manuais"
-            description="Notas dadas por vocês (autoavaliação ou parceiro), de 0 a 5 por critério"
+            description="Notas manuais (autoavaliação ou de outra pessoa), de 0 a 5 por critério"
             legend={[{ label: 'Total (÷4)', color: pColor(active) }, ...CRITERIA_LINES.map((c) => ({ label: c.label, color: 'var(--chart-axis)' }))]}
           >
             {evolution.length === 0 ? (

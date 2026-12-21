@@ -1,56 +1,13 @@
-import { Repeat, Sparkles, Trash2, Wand2 } from 'lucide-react'
+import { Repeat, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
 import { ERROR_CATEGORIES, highlightSegments } from '@/lib/writing'
 import { cn } from '@/lib/utils'
-import { writingsRepo, type WritingDraft } from '@/repositories'
-import { AiCorrectionError, correctWriting, hasApiKey, previousErrorsContext } from '@/services/aiCorrection'
+import { writingsRepo } from '@/repositories'
 import type { WritingEntry, WritingError } from '@/types'
-
-/** Corrige um texto com a IA e salva texto + erros. Devolve o id do texto salvo. */
-export function useCorrection(allErrors: WritingError[]) {
-  const [pending, setPending] = useState(false)
-  const run = async (draft: WritingDraft, existingId?: string): Promise<string | undefined> => {
-    setPending(true)
-    try {
-      const result = await correctWriting({ prompt: draft.prompt, text: draft.text, previous: previousErrorsContext(allErrors, existingId) })
-      const id = await writingsRepo.saveCorrection(draft, result, existingId)
-      toast.success(result.errors.length ? `Correção pronta: ${result.errors.length} ${result.errors.length === 1 ? 'erro arquivado' : 'erros arquivados'}.` : '¡Perfecto! Nenhum erro encontrado.')
-      return id
-    } catch (err) {
-      toast.error(err instanceof AiCorrectionError || err instanceof Error ? err.message : 'Não foi possível corrigir agora.')
-      return undefined
-    } finally {
-      setPending(false)
-    }
-  }
-  return { run, pending }
-}
-
-export function NoKeyHint({ className }: { className?: string }) {
-  if (hasApiKey()) return null
-  return (
-    <p className={cn('rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm', className)}>
-      Para corrigir com IA, cole a sua chave da API do Claude em{' '}
-      <Link className="font-medium underline" to="/configuracoes?tab=ia">
-        Configurações → Correção com IA
-      </Link>
-      .
-    </p>
-  )
-}
-
-export function CorrectButton({ onClick, pending, disabled, label = 'Corrigir com IA' }: { onClick: () => void; pending: boolean; disabled?: boolean; label?: string }) {
-  return (
-    <Button size="sm" variant="brand" onClick={onClick} disabled={pending || disabled || !hasApiKey()}>
-      <Wand2 /> {pending ? 'Corrigindo…' : label}
-    </Button>
-  )
-}
 
 export function CategoryBadge({ category }: { category: WritingError['category'] }) {
   return <Badge variant="outline">{ERROR_CATEGORIES[category]?.label ?? category}</Badge>

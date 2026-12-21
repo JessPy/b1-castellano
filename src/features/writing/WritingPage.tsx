@@ -12,7 +12,8 @@ import { EXAM_WRITING_TASKS, EXAM_WRITING_TYPES } from '@/data/b1/exam'
 import { B1_WEEKS, weekOf } from '@/data/b1/plan'
 import type { DataBundle } from '@/lib/stats'
 import type { DateKey, Participant } from '@/types'
-import { CorrectButton, CorrectionView, NoKeyHint, useCorrection } from './CorrectionView'
+import { CorrectionExchange } from './CorrectionExchange'
+import { CorrectionView } from './CorrectionView'
 import { ErrorsTab } from './ErrorsTab'
 import { HistoryTab } from './HistoryTab'
 import { ProgressTab } from './ProgressTab'
@@ -23,7 +24,7 @@ export interface WritingTabProps {
   today: DateKey
 }
 
-/** Escrita: escrever, corrigir com IA, arquivar os erros e acompanhar se eles deixam de aparecer. */
+/** Escrita: escrever, corrigir com a ajuda de outra IA, arquivar os erros e acompanhar se eles deixam de aparecer. */
 export default function WritingPage() {
   const bundle = useDataBundle()
   const today = useToday()
@@ -38,7 +39,7 @@ export default function WritingPage() {
       <PageHeader
         title="Escrita"
         icon={PenLine}
-        description="Escreva no formato da prova, receba a correção gramatical da IA e treine os seus erros até eles sumirem dos textos."
+        description="Escreva no formato da prova, peça a correção à sua IA preferida e treine os seus erros até eles sumirem dos textos."
       />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
         <TabsList className="max-w-full overflow-x-auto">
@@ -94,7 +95,6 @@ function WriteTab({ me, bundle, today }: WritingTabProps) {
   const [savedId, setSavedId] = useState<string>()
   const [startedAt, setStartedAt] = useState<number>()
   const [elapsed, setElapsed] = useState(0)
-  const correction = useCorrection(bundle.writingErrors)
   const week = weekOf(today) ?? (today > B1_WEEKS[B1_WEEKS.length - 1].end ? B1_WEEKS[B1_WEEKS.length - 1] : B1_WEEKS[0])
   const set = (changes: Partial<Draft>) => setDraft((d) => ({ ...d, ...changes }))
 
@@ -121,13 +121,14 @@ function WriteTab({ me, bundle, today }: WritingTabProps) {
   const saved = savedId ? bundle.writings.find((w) => w.id === savedId) : undefined
   const savedErrors = saved ? bundle.writingErrors.filter((e) => e.writingId === saved.id) : []
 
-  const submit = async () => {
-    const minutes = startedAt ? Math.max(1, Math.round(elapsed / 60)) : Number(draft.minutes) || 25
-    const id = await correction.run({ participantId: me.id, date: today, prompt, text: draft.text, wordCount: words, source: 'free', minutes }, savedId)
-    if (id) {
-      setSavedId(id)
-      setStartedAt(undefined)
-    }
+  const minutes = startedAt ? Math.max(1, Math.round(elapsed / 60)) : Number(draft.minutes) || 25
+
+  // O tempo gasto na outra IA não é tempo de escrita: o cronômetro para ao copiar o prompt.
+  const stopTimer = () => {
+    if (!startedAt) return
+    set({ minutes: String(minutes) })
+    setStartedAt(undefined)
+    setElapsed(0)
   }
 
   return (
@@ -194,21 +195,28 @@ function WriteTab({ me, bundle, today }: WritingTabProps) {
             </label>
           )}
         </div>
-        <NoKeyHint />
-        <div className="flex flex-wrap gap-2">
-          <CorrectButton onClick={submit} pending={correction.pending} disabled={words < 10} label={savedId ? 'Corrigir de novo' : 'Corrigir com IA'} />
-          {saved && (
-            <button
-              className="text-sm underline"
-              onClick={() => {
-                set({ text: '' })
-                setSavedId(undefined)
-              }}
-            >
-              Começar outro texto
-            </button>
-          )}
-        </div>
+        <CorrectionExchange
+          draft={{ participantId: me.id, date: today, prompt, text: draft.text, wordCount: words, source: 'free', minutes }}
+          allErrors={bundle.writingErrors}
+          existingId={savedId}
+          disabled={words < 10}
+          onCopy={stopTimer}
+          onSaved={(id) => {
+            setSavedId(id)
+            stopTimer()
+          }}
+        />
+        {saved && (
+          <button
+            className="self-start text-sm underline"
+            onClick={() => {
+              set({ text: '' })
+              setSavedId(undefined)
+            }}
+          >
+            Começar outro texto
+          </button>
+        )}
         <p className="text-xs text-muted-foreground">Textos livres corrigidos contam na meta de writing da semana (se tiverem o mínimo de palavras da sua meta). Os textos dos blocos do Plano B1 também podem ser corrigidos direto no bloco.</p>
       </Card>
 
@@ -223,7 +231,8 @@ function WriteTab({ me, bundle, today }: WritingTabProps) {
             <h2 className="mb-2 font-semibold text-foreground">Como funciona</h2>
             <ol className="list-decimal space-y-1 pl-5">
               <li>Escolha a tarefa e escreva em até 25 minutos, como na prova (o cronômetro começa quando você digita).</li>
-              <li>A IA aponta cada erro com a regra explicada em português, uma nota estimada e o texto corrigido.</li>
+              <li>Clique em <strong>Copiar prompt de correção</strong> e cole na IA que você usa. O cronômetro para aí.</li>
+              <li>Copie a resposta dela (um JSON), cole em <strong>Cole aqui a correção</strong> e salve. Aparecem os erros explicados, uma nota estimada e o texto corrigido.</li>
               <li>Os erros vão para <strong>Meus erros</strong>, separados por categoria. A IA avisa quando um erro repete um anterior.</li>
               <li>Em <strong>Meus erros → Treinar</strong> você reescreve cada trecho até acertar 2 vezes seguidas.</li>
               <li>Em <strong>Evolução</strong> você vê, por categoria, se o erro está persistente, melhorando ou superado (3 textos seguidos sem ele).</li>

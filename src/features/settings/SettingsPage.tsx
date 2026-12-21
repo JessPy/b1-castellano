@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Archive, Database, Download, FileAudio, KeyRound, Monitor, Moon, Palette, Settings, ShieldCheck, Sun, Target, Upload, Users, Wand2 } from 'lucide-react'
+import { AlertTriangle, Archive, Database, Download, FileAudio, Monitor, Moon, Palette, Settings, ShieldCheck, Sun, Target, Upload, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -17,7 +17,6 @@ import { goalForWeek, type GoalTargets } from '@/lib/scoring'
 import { startOfWeek, todayKey } from '@/lib/dates'
 import { downloadBlob, formatBytes } from '@/lib/utils'
 import { META_KEYS, goalsRepo, metaRepo, participantsRepo } from '@/repositories'
-import { AI_MODEL, getApiKey, setApiKey } from '@/services/aiCorrection'
 import { db } from '@/db/database'
 import { emitDataChange } from '@/db/events'
 import {
@@ -42,7 +41,7 @@ export default function SettingsPage() {
   if (!bundle) return <LoadingState />
   return (
     <PageTransition>
-      <PageHeader title="Configurações" icon={Settings} description="Perfil, metas, correção com IA, aparência e dados locais." />
+      <PageHeader title="Configurações" icon={Settings} description="Perfil, metas, aparência e dados locais." />
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="profiles">
@@ -50,9 +49,6 @@ export default function SettingsPage() {
           </TabsTrigger>
           <TabsTrigger value="goals">
             <Target className="size-4" /> Metas
-          </TabsTrigger>
-          <TabsTrigger value="ia">
-            <Wand2 className="size-4" /> Correção com IA
           </TabsTrigger>
           <TabsTrigger value="data">
             <Database className="size-4" /> Dados
@@ -74,9 +70,6 @@ export default function SettingsPage() {
               <GoalsForm key={p.id} participant={p} goals={bundle.goals.filter((g) => g.participantId === p.id)} />
             ))}
           </div>
-        </TabsContent>
-        <TabsContent value="ia">
-          <AiSettings />
         </TabsContent>
         <TabsContent value="data">
           <DataManagement learnerId={bundle.participants[0]?.id} />
@@ -171,67 +164,6 @@ function Appearance() {
       />
       <p className="text-xs text-muted-foreground">Preferências como tema e perfil ativo ficam no localStorage; todos os dados ficam no IndexedDB.</p>
     </Card>
-  )
-}
-
-function AiSettings() {
-  const [key, setKey] = useState(getApiKey())
-  const [shown, setShown] = useState(false)
-  const saved = getApiKey()
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="flex flex-col gap-4 p-5">
-        <div>
-          <p className="flex items-center gap-2 font-semibold">
-            <KeyRound className="size-4" /> Chave da API do Claude
-          </p>
-          <p className="text-sm text-muted-foreground">Usada só para corrigir os textos da página Escrita e dos blocos de writing do Plano B1.</p>
-        </div>
-        <Field label="Chave (começa com sk-ant-)" htmlFor="ai-key">
-          <Input id="ai-key" type={shown ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" spellCheck={false} />
-        </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => {
-              setApiKey(key)
-              toast.success(key.trim() ? 'Chave salva neste navegador.' : 'Chave removida.')
-            }}
-          >
-            Salvar chave
-          </Button>
-          <Button variant="outline" onClick={() => setShown((s) => !s)}>
-            {shown ? 'Esconder' : 'Mostrar'}
-          </Button>
-          {saved && (
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => {
-                setApiKey('')
-                setKey('')
-                toast.success('Chave removida deste navegador.')
-              }}
-            >
-              Remover
-            </Button>
-          )}
-        </div>
-        <Badge variant={saved ? 'success' : 'warning'} className="self-start">
-          {saved ? 'Chave configurada' : 'Sem chave: a correção com IA fica desativada'}
-        </Badge>
-      </Card>
-      <Card className="flex flex-col gap-2 p-5 text-sm">
-        <p className="font-semibold">Como funciona</p>
-        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-          <li>
-            Crie a chave em <a className="underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com → API keys</a> (é uma conta da Claude Console, separada do claude.ai, com créditos pré-pagos).
-          </li>
-          <li>Modelo: {AI_MODEL}. Uma correção de ~150 palavras custa por volta de US$ 0,02–0,05.</li>
-          <li>A chave fica só no armazenamento deste navegador: não entra no backup e só é enviada para api.anthropic.com. Use uma chave só para isso e com limite de gastos.</li>
-          <li>Em outro aparelho (celular), cole a chave de novo.</li>
-        </ul>
-      </Card>
-    </div>
   )
 }
 

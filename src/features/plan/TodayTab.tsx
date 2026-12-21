@@ -14,8 +14,8 @@ import type { DataBundle } from '@/lib/stats'
 import { B1_PLAN, B1_WEEKS, blocksFor, daysToExam, maintenanceBlocks, stripAccents, weekOf, wordsOn } from '@/data/b1/plan'
 import type { BlockKind, PlanBlock, PlanWord } from '@/data/b1/types'
 import type { DateKey, Participant } from '@/types'
-import { CorrectButton, CorrectionView, NoKeyHint, useCorrection } from '@/features/writing/CorrectionView'
-import { hasApiKey } from '@/services/aiCorrection'
+import { CorrectionExchange } from '@/features/writing/CorrectionExchange'
+import { CorrectionView } from '@/features/writing/CorrectionView'
 import { CreateCardDialog, Highlight, LevelButtons, SpeakButton, blockActivity, registerBlock, speakingDoneElsewhere, useOwnCards, wordForCard } from './shared'
 import { LESSON_DAYS, currentLesson, isBlockDone, isLessonDay, lessonIndex, paceOf, type Pace } from './sequence'
 import { levelOf, type PlanState } from './usePlanState'
@@ -384,7 +384,6 @@ function BlockCard({ block, day, index, isNext, open, onToggle, participant, bun
   const future = day > today && !isLessonDay(day)
   const save = useAction((mins: number, extra?: { wordCount?: number; notes?: string }) => registerBlock(participant, day, block, mins, extra, doneOn), 'Registrado nas atividades. A pontuação da semana foi atualizada.')
   const saveDraft = () => update((s) => ({ ...s, drafts: { ...s.drafts, [draftKey]: text } }))
-  const correction = useCorrection(bundle.writingErrors)
   const corrected = block.kind === 'writing' ? bundle.writings.find((w) => w.sourceKey === draftKey && w.correctedAt) : undefined
   const correctedErrors = corrected ? bundle.writingErrors.filter((e) => e.writingId === corrected.id) : []
 
@@ -401,17 +400,16 @@ function BlockCard({ block, day, index, isNext, open, onToggle, participant, bun
           <Button size="sm" disabled={future || words < (block.min ?? 100) || save.pending} onClick={() => save.run(Number(minutes) || block.minutes, { wordCount: words, notes: text })}>
             {act ? 'Atualizar texto' : 'Registrar texto'}
           </Button>
-          <CorrectButton
-            pending={correction.pending}
-            disabled={future || words < 20}
-            label={corrected ? 'Corrigir de novo' : 'Corrigir com IA'}
-            onClick={async () => {
-              await saveDraft()
-              await correction.run({ participantId: participant.id, date: doneOn, prompt: `${block.title}: ${block.task}`, text, wordCount: words, source: 'plan', sourceKey: draftKey }, corrected?.id)
-            }}
-          />
         </div>
-        {!hasApiKey() && <NoKeyHint />}
+        <CorrectionExchange
+          key={draftKey}
+          draft={{ participantId: participant.id, date: doneOn, prompt: `${block.title}: ${block.task}`, text, wordCount: words, source: 'plan', sourceKey: draftKey }}
+          allErrors={bundle.writingErrors}
+          existingId={corrected?.id}
+          disabled={future || words < 20}
+          onCopy={saveDraft}
+          onSaved={saveDraft}
+        />
         {corrected && corrected.text !== text && <p className="text-xs text-muted-foreground">O texto mudou desde a última correção. Corrija de novo para atualizar o arquivo de erros.</p>}
         {corrected && <CorrectionView writing={corrected} errors={correctedErrors} compact />}
       </div>

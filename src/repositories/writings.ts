@@ -24,7 +24,6 @@ export interface CorrectionResult {
   strengths: string[]
   score: number
   estimatedLevel: string
-  model: string
   errors: { original: string; correction: string; explanation: string; category: ErrorCategory; severity: ErrorSeverity; repeated: boolean }[]
 }
 
@@ -63,7 +62,6 @@ export const writingsRepo = {
       score: Math.max(0, Math.min(10, Math.round(result.score * 10) / 10)),
       estimatedLevel: result.estimatedLevel,
       correctedAt: now,
-      model: result.model,
       createdAt: previous?.createdAt ?? now,
       updatedAt: now,
     }

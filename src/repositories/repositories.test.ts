@@ -112,7 +112,6 @@ describe('escrita corrigida', () => {
     strengths: ['Claro'],
     score: 7,
     estimatedLevel: 'B1',
-    model: 'claude-opus-5-5',
     errors: [{ original: 'Ayer he ido', correction: 'Ayer fui', explanation: 'ayer pede indefinido', category: 'pasados' as const, severity: 'grave' as const, repeated: false }],
   }
 

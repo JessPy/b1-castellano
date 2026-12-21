@@ -6,7 +6,7 @@ Plataforma pessoal de estudo de espanhol, do A2 ao **B1**: plano de aulas diári
 
 **[Abrir o app](https://jesspy.github.io/b1-castellano/)**
 
-Roda 100% no navegador, sem backend e sem login. A correção de textos com a API do Claude é opcional e usa a sua própria chave.
+Roda 100% no navegador, sem backend e sem login. A correção de textos é feita por copiar e colar com a IA que você já usa, sem chave de API.
 
 ## Funcionalidades
 
@@ -72,10 +72,10 @@ Dados em `src/data/b1/` (`words.ts` + `words2.ts`, `grammar.ts` + `grammar2.ts`,
 
 ## Escrita com correção por IA (página "Escrita")
 
-- **Escrever:** tarefa da semana, extras de exame ou tema livre. O rascunho fica salvo no navegador. "Corrigir com IA" envia o texto ao Claude (`claude-opus-5-5`, saída estruturada com Zod e server-side fallbacks ativados) e devolve o texto corrigido, cada erro com trecho, correção, explicação em português, categoria e gravidade, além de nota, nível estimado e pontos fortes. Os blocos de writing do plano também têm o botão.
+- **Escrever:** tarefa da semana, extras de exame ou tema livre. O rascunho fica salvo no navegador. "Copiar prompt de correção" gera um prompt completo (regras, formato do JSON, tarefa, erros anteriores e texto) para colar em qualquer IA. A resposta é colada em "Cole aqui a correção" ou enviada como arquivo `.json`, e o site mostra o texto corrigido, cada erro com trecho, correção, explicação em português, categoria e gravidade, além de nota, nível estimado e pontos fortes. Os blocos de writing do plano têm o mesmo fluxo.
+- **Formato da correção:** o prompt e a leitura do JSON (validada com Zod) ficam em `src/services/aiCorrection.ts`. O app não envia nada para fora; ao mudar um campo, mude os dois.
 - **Meus erros:** cada erro vira um item do arquivo. O treino mostra o trecho errado e pede a versão certa; com 2 acertos seguidos o erro passa a "superado".
 - **Evolução:** erros a cada 100 palavras e nota por texto, além do estado de cada categoria: *superado* (3 textos corrigidos seguidos sem ela), *melhorando* (taxa caiu em relação aos 3 textos anteriores), *persistente* (apareceu em ≥ 2 dos últimos 3) ou *atenção*.
-- **Chave da API:** em *Configurações → Correção com IA*. Fica só no `localStorage` deste navegador e **não entra nos backups**. Recomenda-se definir um limite de gastos no console da Anthropic.
 - Tabelas `writings` e `writingErrors` (schema v2, backup formatVersion 2).
 
 ## Shadowing (Speaking Studio)
